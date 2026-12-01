@@ -413,11 +413,20 @@ For a complete graphical desktop experience, see [WinBoat](https://winboat.app),
   sudo kvm-ok
   ```
 
+  On openSUSE, install `libvirt-daemon-common` and run:
+
+  ```bash
+  sudo zypper install libvirt-daemon-common
+  sudo virt-host-validate qemu
+  ```
+
   A working configuration should report:
 
   ```text
   KVM acceleration can be used
   ```
+
+  On openSUSE, all QEMU checks should report `PASS` instead.
 
   You can also verify that the KVM device exists:
 
