@@ -1,0 +1,27 @@
+name: Dashboard API checks
+
+on:
+  push:
+    branches:
+      - master
+      - codex/cloud-pc-foundation
+    paths:
+      - "dashboard/api/**"
+      - "compose.yml"
+      - ".github/workflows/dashboard-api.yml"
+  pull_request:
+    paths:
+      - "dashboard/api/**"
+      - "compose.yml"
+      - ".github/workflows/dashboard-api.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check API JavaScript syntax
+        run: node --check dashboard/api/server.js
