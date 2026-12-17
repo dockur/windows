@@ -31,3 +31,24 @@ The container name is fixed by `WINDOWS_CONTAINER_NAME` (default: `windows`). Th
 - The bearer secret is supplied at runtime through `.env`; never commit a real secret.
 - For cloud access, use a separate hardened control-plane design with user identity, HTTPS, session/CSRF protection, rate limiting, audit logs, per-user isolation, and an authorization layer that restricts Docker operations before enabling remote control. Do not simply publish this socket-backed API to the internet.
 - The dashboard frontend is not yet wired to this API; that integration is the next UI step.
+
+## Windows resource profile
+
+The default profile is set to **8 virtual CPU cores, 32 GB RAM, and a 128 GB virtual disk**. These are requested guest allocations, not hardware created by Docker. The Linux host must have enough free CPU, RAM, and disk capacity; a host with less than 32 GB usable RAM will not be able to run this profile reliably.
+
+Override the defaults in `.env`:
+- `WINDOWS_CPU_CORES`
+- `WINDOWS_RAM_SIZE` (for example, `32G`)
+- `WINDOWS_DISK_SIZE` (for example, `128G`)
+
+After changing CPU or RAM, recreate the Windows container during a maintenance window. Back up `./windows` first. Increasing `DISK_SIZE` on an existing disk may require extending the Windows partition in Disk Management.
+
+### Optional GPU acceleration
+
+GPU acceleration is **off by default**. On a compatible Linux host with a supported render device at `/dev/dri/renderD128`, use the optional overlay:
+
+```sh
+docker compose -f compose.yml -f compose.gpu.yml up -d --build
+```
+
+This enables the GPU path exposed by `dockurr/windows`; it does not guarantee dedicated NVIDIA GPU passthrough. GPU availability and performance depend on the cloud provider, host GPU, drivers, and device permissions. Do not enable it on a host that does not expose the render device. The Chromebook is only the client; the cloud host must provide the resources.
