@@ -1,5 +1,4 @@
 import http from "node:http";
-import fs from "node:fs";
 import crypto from "node:crypto";
 
 const PORT = Number(process.env.PORT || 8787);
@@ -126,7 +125,7 @@ async function handle(req, res) {
       return;
     }
     const id = encodeURIComponent(CONTAINER);
-    const endpoint = action === "start" ? "start" : action === "stop" ? "stop?t=30" : "restart?t=30";
+    const endpoint = action === "start" ? "start" : action === "stop" ? "stop?t=120" : "restart?t=120";
     try {
       await dockerRequest(`/containers/${id}/${endpoint}`, "POST");
       send(res, 200, { ok: true, action, container: CONTAINER });
