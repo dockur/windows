@@ -13,6 +13,8 @@ on:
     paths:
       - "dashboard/api/**"
       - "compose.yml"
+      - "compose.gpu.yml"
+      - "check-host.sh"
       - ".github/workflows/dashboard-api.yml"
 
 jobs:
