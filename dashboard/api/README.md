@@ -32,6 +32,16 @@ The container name is fixed by `WINDOWS_CONTAINER_NAME` (default: `windows`). Th
 - For cloud access, use a separate hardened control-plane design with user identity, HTTPS, session/CSRF protection, rate limiting, audit logs, per-user isolation, and an authorization layer that restricts Docker operations before enabling remote control. Do not simply publish this socket-backed API to the internet.
 - The dashboard frontend is not yet wired to this API; that integration is the next UI step.
 
+## Host preflight
+
+From the repository root on the Linux machine that will run Docker, run:
+
+```sh
+bash check-host.sh
+```
+
+The script checks Linux, at least 8 online CPU threads, at least 36 GiB currently available RAM (32 GiB for the guest plus host headroom), at least 140 GiB free disk space, and the KVM/TUN devices. These are conservative checks for the default profile, not a cloud-provider reservation. A Chromebook is not the VM host; run this on the Linux cloud server instead.
+
 ## Windows resource profile
 
 The default profile is set to **8 virtual CPU cores, 32 GB RAM, and a 128 GB virtual disk**. These are requested guest allocations, not hardware created by Docker. The Linux host must have enough free CPU, RAM, and disk capacity; a host with less than 32 GB usable RAM will not be able to run this profile reliably.
