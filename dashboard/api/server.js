@@ -88,7 +88,7 @@ async function readJson(req) {
 async function handle(req, res) {
   const url = new URL(req.url, "http://localhost");
   if (req.method === "GET" && url.pathname === "/api/health") {
-    send(res, 200, { ok: true, service: "windows-dashboard-api" });
+    send(res, 200, { ok: true, service: "windows-dashboard-api", tokenConfigured: Buffer.byteLength(TOKEN) >= 32, tokenLength: Buffer.byteLength(TOKEN) });
     return;
   }
   if (!url.pathname.startsWith("/api/")) {
