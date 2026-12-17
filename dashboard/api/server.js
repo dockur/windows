@@ -6,6 +6,7 @@ const HOST = process.env.HOST || "0.0.0.0";
 const SOCKET = process.env.DOCKER_SOCKET || "/var/run/docker.sock";
 const CONTAINER = process.env.WINDOWS_CONTAINER_NAME || "windows";
 const TOKEN = process.env.DASHBOARD_API_TOKEN || "";
+const ALLOWED_ORIGINS = new Set((process.env.DASHBOARD_ALLOWED_ORIGINS || "").split(",").map((value) => value.trim()).filter(Boolean));
 
 if (Buffer.byteLength(TOKEN) < 32 || TOKEN.startsWith("replace-with-")) {
   console.error("DASHBOARD_API_TOKEN must be set to a random value of at least 32 bytes.");
@@ -14,6 +15,17 @@ if (Buffer.byteLength(TOKEN) < 32 || TOKEN.startsWith("replace-with-")) {
 if (!/^[a-zA-Z0-9_.-]+$/.test(CONTAINER)) {
   console.error("WINDOWS_CONTAINER_NAME contains unsupported characters.");
   process.exit(1);
+}
+
+function applyCors(req, res) {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader("access-control-allow-origin", origin);
+    res.setHeader("vary", "Origin");
+    res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
+    res.setHeader("access-control-allow-headers", "Authorization, Content-Type");
+    res.setHeader("access-control-max-age", "600");
+  }
 }
 
 function send(res, status, data) {
