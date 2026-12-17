@@ -35,31 +35,31 @@
       <a href="#settings"><span>⚙</span>Configuration</a>
       <a href="#help"><span>?</span>Help &amp; docs</a>
     </nav></div>
-    <div class="aside-foot"><strong>Control Center</strong>Local-first foundation. Cloud hosting and authenticated machine controls will be connected in later steps.</div>
+    <div class="aside-foot"><strong>Control Center</strong>Resource profile: 8 vCPU · 32 GB RAM · 128 GB disk. Host hardware and cloud provisioning still determine what is actually available.</div>
   </aside>
   <main id="overview">
     <header class="top"><div><div class="eyebrow">WORKSPACE / OVERVIEW</div><h1>Your computers</h1></div><div class="avatar" aria-label="Guest profile">G</div></header>
     <section class="welcome"><div><h2>Your Windows workspace, simplified.</h2><p>Manage your virtual machines from one clean control center.</p></div><div class="welcome-tag">✦ &nbsp; LOCAL + CLOUD READY</div></section>
     <section class="grid" aria-label="Resource overview">
       <article class="card"><div class="metric-head">Machines <span class="metric-icon">▣</span></div><div class="metric-value">1</div><div class="metric-note">Example machine profile</div></article>
-      <article class="card"><div class="metric-head">CPU allocation <span class="metric-icon">⌁</span></div><div class="metric-value" id="cpuMetric">2 cores</div><div class="metric-note">Requested configuration</div></article>
-      <article class="card"><div class="metric-head">Memory <span class="metric-icon">▤</span></div><div class="metric-value" id="ramMetric">4 GB</div><div class="metric-note">Requested configuration</div></article>
-      <article class="card"><div class="metric-head">Storage <span class="metric-icon">▱</span></div><div class="metric-value" id="diskMetric">64 GB</div><div class="metric-note">Virtual disk target</div></article>
+      <article class="card"><div class="metric-head">CPU allocation <span class="metric-icon">⌁</span></div><div class="metric-value" id="cpuMetric">8 cores</div><div class="metric-note">Requested configuration</div></article>
+      <article class="card"><div class="metric-head">Memory <span class="metric-icon">▤</span></div><div class="metric-value" id="ramMetric">32 GB</div><div class="metric-note">Requested configuration</div></article>
+      <article class="card"><div class="metric-head">Storage <span class="metric-icon">▱</span></div><div class="metric-value" id="diskMetric">128 GB</div><div class="metric-note">Virtual disk target</div></article>
     </section>
     <div class="columns">
       <section class="card" id="machines">
-        <div class="section-head"><h3>My machines</h3><span class="sub">1 profile</span></div>
+        <div class="section-head"><h3>My machines</h3><span class="sub">1 profile · 8 vCPU / 32 GB RAM</span></div>
         <div class="machine"><div class="machine-icon">▣</div><div class="machine-info"><strong>Windows 11</strong><small>Default virtual machine · Persistent storage</small></div><span class="status"><i class="dot"></i> Not connected</span></div>
         <div class="actions"><button class="btn btn-primary" type="button" disabled title="Machine controls will be enabled after the secure backend is added">Start machine · Coming soon</button><button class="btn btn-secondary" type="button" disabled>Connect</button></div>
-        <div class="notice"><strong>Safe preview:</strong> These controls are intentionally inactive. The dashboard does not yet have a backend connection, so it cannot start, stop, or expose a real VM.</div>
+        <div class="notice"><strong>Safe preview:</strong> These machine controls are intentionally inactive until the host is deployed and connected. The resource sliders are a local preview; changing them does not resize a running VM.</div>
       </section>
       <section class="card" id="settings">
         <div class="section-head"><h3>Machine configuration</h3><span class="sub">Preview</span></div>
         <div class="settings">
           <div class="setting"><label for="version">Windows version</label><select id="version"><option value="11">Windows 11</option><option value="10">Windows 10</option><option value="11l">Windows 11 LTSC</option><option value="2025">Windows Server 2025</option></select></div>
-          <div class="setting"><label for="cpu">CPU cores <output id="cpuValue">2</output></label><input id="cpu" type="range" min="1" max="16" value="2"></div>
-          <div class="setting"><label for="ram">Memory <output id="ramValue">4 GB</output></label><input id="ram" type="range" min="2" max="32" step="1" value="4"></div>
-          <div class="setting"><label for="disk">Storage <output id="diskValue">64 GB</output></label><input id="disk" type="range" min="32" max="512" step="16" value="64"></div>
+          <div class="setting"><label for="cpu">CPU cores <output id="cpuValue">8</output></label><input id="cpu" type="range" min="1" max="32" value="8"></div>
+          <div class="setting"><label for="ram">Memory <output id="ramValue">32 GB</output></label><input id="ram" type="range" min="2" max="128" step="1" value="32"></div>
+          <div class="setting"><label for="disk">Storage <output id="diskValue">128 GB</output></label><input id="disk" type="range" min="32" max="1024" step="16" value="128"></div><div class="setting"><label for="gpu">GPU acceleration</label><select id="gpu"><option value="off" selected>Off (safe default)</option><option value="on">Enable host GPU (Linux /dev/dri required)</option></select></div>
         </div>
         <div class="actions"><button class="btn btn-primary" id="savePreview" type="button">Save preview settings</button><span class="sub" id="saveMessage" role="status" aria-live="polite"></span></div>
       </section>
@@ -80,7 +80,7 @@
     $(item.metric).textContent = value;
   }));
   $("savePreview").addEventListener("click", () => {
-    $("saveMessage").textContent = "Preview updated in this page only.";
+    $("saveMessage").textContent = "Preview updated in this page only. Apply resource values in .env, then recreate the VM container.";
   });
 </script>
 </body>
