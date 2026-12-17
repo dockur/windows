@@ -25,3 +25,10 @@ jobs:
           node-version: 22
       - name: Check API JavaScript syntax
         run: node --check dashboard/api/server.js
+      - name: Check host script syntax
+        run: bash -n check-host.sh
+      - name: Validate Docker Compose configuration
+        env:
+          DASHBOARD_API_TOKEN: 0123456789abcdef0123456789abcdef
+          DOCKER_GID: 999
+        run: docker compose -f compose.yml -f compose.gpu.yml config --quiet
