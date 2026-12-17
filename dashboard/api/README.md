@@ -62,3 +62,10 @@ docker compose -f compose.yml -f compose.gpu.yml up -d --build
 ```
 
 This enables the GPU path exposed by `dockurr/windows`; it does not guarantee dedicated NVIDIA GPU passthrough. GPU availability and performance depend on the cloud provider, host GPU, drivers, and device permissions. Do not enable it on a host that does not expose the render device. The Chromebook is only the client; the cloud host must provide the resources.
+
+
+## Browser access from ChromeOS / Chromebook
+
+For a Chromebook-friendly remote desktop, use the browser-based Windows viewer through the optional Cloudflare Tunnel overlay. Follow [../CHROMEBOOK-ACCESS.md](../CHROMEBOOK-ACCESS.md) to create a tunnel, configure a Cloudflare Access allow policy, and start the stack with `compose.cloudflare.yml`.
+
+Only publish the Windows web viewer (container port 8006) behind Cloudflare Access. Keep the management API (8787) and RDP (3389) private. The tunnel does not provision the Linux server or VM hardware.
