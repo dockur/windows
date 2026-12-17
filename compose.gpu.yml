@@ -1,0 +1,11 @@
+# Optional GPU acceleration overlay for a Linux host exposing /dev/dri.
+# Start with: docker compose -f compose.yml -f compose.gpu.yml up -d --build
+# This enables the GPU path supported by dockurr/windows; it does not guarantee
+# NVIDIA-specific passthrough or create a GPU when the host has none.
+services:
+  windows:
+    environment:
+      GPU: "Y"
+      RENDERNODE: /dev/dri/renderD128
+    devices:
+      - /dev/dri:/dev/dri

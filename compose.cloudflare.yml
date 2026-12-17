@@ -1,0 +1,12 @@
+# Optional browser access from a Chromebook or any modern browser.
+# Protect the published hostname with a Cloudflare Access application before use.
+services:
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: windows-cloudflared
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
+    depends_on:
+      - windows
+    restart: unless-stopped

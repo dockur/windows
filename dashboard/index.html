@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f7fb">
+  <title>Windows Cloud — Control Center</title>
+  <style>
+    :root{color-scheme:light;--bg:#f5f7fb;--surface:#fff;--ink:#172033;--muted:#778198;--line:#e8ecf3;--blue:#2864e8;--blue-soft:#edf3ff;--green:#16845b;--shadow:0 12px 36px rgba(29,45,78,.07)}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+    button,input{font:inherit}.app{min-height:100vh;display:grid;grid-template-columns:248px minmax(0,1fr)}
+    aside{background:#fff;border-right:1px solid var(--line);padding:26px 18px;display:flex;flex-direction:column;gap:30px}
+    .brand{display:flex;align-items:center;gap:11px;padding:0 8px;font-weight:750;font-size:17px;letter-spacing:-.4px}.brand-mark{width:35px;height:35px;border-radius:11px;background:linear-gradient(145deg,#3478ff,#2351c9);display:grid;place-items:center;color:white;font-weight:800;box-shadow:0 6px 14px #2864e83b}
+    .nav-label{font-size:10px;letter-spacing:1.4px;color:#a0a8b8;font-weight:800;padding:0 10px;margin-bottom:8px}.nav{display:grid;gap:5px}.nav a{color:#6d778c;text-decoration:none;padding:10px 12px;border-radius:10px;display:flex;gap:12px;align-items:center;font-weight:600}.nav a.active{background:var(--blue-soft);color:var(--blue)}.nav a span{width:19px;text-align:center;font-size:17px}
+    .aside-foot{margin-top:auto;background:#f6f8fc;border:1px solid var(--line);padding:14px;border-radius:14px;color:var(--muted);font-size:12px}.aside-foot strong{display:block;color:var(--ink);font-size:13px;margin-bottom:4px}
+    main{padding:34px clamp(20px,4vw,56px) 56px;max-width:1500px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:30px}.eyebrow{font-size:12px;color:var(--muted);font-weight:650}.top h1{font-size:clamp(25px,3vw,34px);letter-spacing:-1.1px;margin:4px 0 0}.avatar{width:40px;height:40px;border-radius:50%;background:#e5edff;color:#285bd0;display:grid;place-items:center;font-weight:800}
+    .welcome{display:flex;justify-content:space-between;align-items:center;gap:20px;background:linear-gradient(115deg,#1e4fc2,#3479f6);color:white;padding:26px 30px;border-radius:20px;box-shadow:0 15px 34px #2864e82b;margin-bottom:22px;overflow:hidden;position:relative}.welcome:after{content:"";position:absolute;width:250px;height:250px;border:1px solid #ffffff25;border-radius:50%;right:12%;top:-145px;box-shadow:0 0 0 28px #ffffff0c,0 0 0 58px #ffffff08}.welcome h2{font-size:22px;letter-spacing:-.5px;margin:0 0 5px}.welcome p{margin:0;color:#e0eaff;font-size:13px}.welcome-tag{position:relative;z-index:1;border:1px solid #ffffff55;background:#ffffff18;border-radius:999px;padding:8px 13px;font-size:12px;font-weight:700;white-space:nowrap}
+    .grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:22px}.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}.metric-head{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px;font-weight:650}.metric-icon{width:32px;height:32px;border-radius:10px;background:#f1f5ff;color:var(--blue);display:grid;place-items:center;font-size:16px}.metric-value{font-size:25px;font-weight:750;letter-spacing:-.8px;margin:13px 0 1px}.metric-note{font-size:11px;color:var(--muted)}
+    .columns{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,.85fr);gap:17px}.section-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.section-head h3{margin:0;font-size:16px;letter-spacing:-.3px}.sub{font-size:12px;color:var(--muted)}
+    .machine{display:flex;align-items:center;gap:15px;padding:15px;background:#f8faff;border:1px solid #eaf0fb;border-radius:13px}.machine-icon{width:48px;height:48px;border-radius:14px;background:#e7efff;display:grid;place-items:center;color:#2b64dc;font-size:23px}.machine-info{flex:1;min-width:0}.machine-info strong{display:block;font-size:14px}.machine-info small{color:var(--muted);font-size:11px}.status{display:inline-flex;align-items:center;gap:6px;color:#9a6a17;font-size:11px;font-weight:750;background:#fff5df;padding:6px 9px;border-radius:999px}.dot{width:7px;height:7px;border-radius:50%;background:#e5a42a}
+    .actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:12px;cursor:pointer}.btn-primary{background:var(--blue);color:white}.btn-secondary{background:#eef2f8;color:#59657a}.btn:disabled{opacity:.5;cursor:not-allowed}
+    .notice{margin-top:13px;border:1px solid #f1e4c7;background:#fffaf0;color:#80632d;border-radius:11px;padding:11px 13px;font-size:11px}.settings{display:grid;gap:17px}.setting label{display:flex;justify-content:space-between;gap:10px;font-weight:650;font-size:12px;margin-bottom:8px}.setting output{color:var(--blue);font-weight:750}input[type=range]{width:100%;accent-color:var(--blue)}select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+    .footer{margin-top:20px;color:#9aa3b3;font-size:11px;text-align:center}
+    @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
+    @media(max-width:650px){.app{grid-template-columns:1fr}aside{padding:14px 16px;border-right:0;border-bottom:1px solid var(--line);gap:14px}.nav-label,.aside-foot{display:none}.nav{display:flex;overflow:auto}.nav a{white-space:nowrap;padding:8px 10px}.brand{padding:0 4px}.top{margin-bottom:20px}main{padding:23px 15px 38px}.welcome{padding:22px;align-items:flex-start;flex-direction:column}.welcome-tag{font-size:10px}.grid{gap:10px}.card{padding:14px}.metric-value{font-size:22px}.machine{align-items:flex-start;flex-wrap:wrap}.status{margin-left:63px}}
+  </style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand"><div class="brand-mark">W</div><span>Windows Cloud</span></div>
+    <div><div class="nav-label">WORKSPACE</div><nav class="nav" aria-label="Main navigation">
+      <a class="active" href="#overview"><span>▦</span>Overview</a>
+      <a href="#machines"><span>▣</span>My machines</a>
+      <a href="#settings"><span>⚙</span>Configuration</a>
+      <a href="#help"><span>?</span>Help &amp; docs</a>
+    </nav></div>
+    <div class="aside-foot"><strong>Control Center</strong>Resource profile: 8 vCPU · 32 GB RAM · 128 GB disk. Host hardware and cloud provisioning still determine what is actually available.</div>
+  </aside>
+  <main id="overview">
+    <header class="top"><div><div class="eyebrow">WORKSPACE / OVERVIEW</div><h1>Your computers</h1></div><div class="avatar" aria-label="Guest profile">G</div></header>
+    <section class="welcome"><div><h2>Your Windows workspace, simplified.</h2><p>Manage your virtual machines from one clean control center.</p></div><div class="welcome-tag">✦ &nbsp; LOCAL + CLOUD READY</div></section>
+    <section class="grid" aria-label="Resource overview">
+      <article class="card"><div class="metric-head">Machines <span class="metric-icon">▣</span></div><div class="metric-value">1</div><div class="metric-note">Example machine profile</div></article>
+      <article class="card"><div class="metric-head">CPU allocation <span class="metric-icon">⌁</span></div><div class="metric-value" id="cpuMetric">8 cores</div><div class="metric-note">Requested configuration</div></article>
+      <article class="card"><div class="metric-head">Memory <span class="metric-icon">▤</span></div><div class="metric-value" id="ramMetric">32 GB</div><div class="metric-note">Requested configuration</div></article>
+      <article class="card"><div class="metric-head">Storage <span class="metric-icon">▱</span></div><div class="metric-value" id="diskMetric">128 GB</div><div class="metric-note">Virtual disk target</div></article>
+    </section>
+    <div class="columns">
+      <section class="card" id="machines">
+        <div class="section-head"><h3>My machines</h3><span class="sub">1 profile · 8 vCPU / 32 GB RAM</span></div>
+        <div class="machine"><div class="machine-icon">▣</div><div class="machine-info"><strong>Windows 11</strong><small>Default virtual machine · Persistent storage</small></div><span class="status"><i class="dot"></i> Not connected</span></div>
+        <div class="actions"><button class="btn btn-primary" type="button" disabled title="Machine controls will be enabled after the secure backend is added">Start machine · Coming soon</button><button class="btn btn-secondary" type="button" disabled>Connect</button></div>
+        <div class="notice"><strong>Safe preview:</strong> These machine controls are intentionally inactive until the host is deployed and connected. The resource sliders are a local preview; changing them does not resize a running VM.</div>
+      </section>
+      <section class="card" id="settings">
+        <div class="section-head"><h3>Machine configuration</h3><span class="sub">Preview</span></div>
+        <div class="settings">
+          <div class="setting"><label for="version">Windows version</label><select id="version"><option value="11">Windows 11</option><option value="10">Windows 10</option><option value="11l">Windows 11 LTSC</option><option value="2025">Windows Server 2025</option></select></div>
+          <div class="setting"><label for="cpu">CPU cores <output id="cpuValue">8</output></label><input id="cpu" type="range" min="1" max="32" value="8"></div>
+          <div class="setting"><label for="ram">Memory <output id="ramValue">32 GB</output></label><input id="ram" type="range" min="2" max="128" step="1" value="32"></div>
+          <div class="setting"><label for="disk">Storage <output id="diskValue">128 GB</output></label><input id="disk" type="range" min="32" max="1024" step="16" value="128"></div><div class="setting"><label for="gpu">GPU acceleration</label><select id="gpu"><option value="off" selected>Off (safe default)</option><option value="on">Enable host GPU (Linux /dev/dri required)</option></select></div>
+        </div>
+        <div class="actions"><button class="btn btn-primary" id="savePreview" type="button">Save preview settings</button><span class="sub" id="saveMessage" role="status" aria-live="polite"></span></div>
+      </section>
+    </div>
+    <div class="footer" id="help">Windows Cloud · Foundation UI · No telemetry · No credentials stored in this page</div>
+  </main>
+</div>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const controls = [
+    {id:"cpu", value:"cpuValue", metric:"cpuMetric", format:v=>v+" cores"},
+    {id:"ram", value:"ramValue", metric:"ramMetric", format:v=>v+" GB"},
+    {id:"disk", value:"diskValue", metric:"diskMetric", format:v=>v+" GB"}
+  ];
+  controls.forEach(item => $(item.id).addEventListener("input", () => {
+    const value = item.format($(item.id).value);
+    $(item.value).textContent = value;
+    $(item.metric).textContent = value;
+  }));
+  $("savePreview").addEventListener("click", () => {
+    $("saveMessage").textContent = "Preview updated in this page only. Apply resource values in .env, then recreate the VM container.";
+  });
+</script>
+</body>
+</html>
