@@ -8,12 +8,17 @@ on:
     paths:
       - "dashboard/api/**"
       - "compose.yml"
+      - "compose.gpu.yml"
+      - "compose.cloudflare.yml"
+      - "dashboard/CHROMEBOOK-ACCESS.md"
       - ".github/workflows/dashboard-api.yml"
   pull_request:
     paths:
       - "dashboard/api/**"
       - "compose.yml"
       - "compose.gpu.yml"
+      - "compose.cloudflare.yml"
+      - "dashboard/CHROMEBOOK-ACCESS.md"
       - "check-host.sh"
       - ".github/workflows/dashboard-api.yml"
 
@@ -34,3 +39,9 @@ jobs:
           DASHBOARD_API_TOKEN: 0123456789abcdef0123456789abcdef
           DOCKER_GID: 999
         run: docker compose -f compose.yml -f compose.gpu.yml config --quiet
+      - name: Validate Chromebook tunnel overlay
+        env:
+          DASHBOARD_API_TOKEN: 0123456789abcdef0123456789abcdef
+          DOCKER_GID: 999
+          CLOUDFLARE_TUNNEL_TOKEN: test-placeholder-token
+        run: docker compose -f compose.yml -f compose.cloudflare.yml config --quiet
