@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
-  <title>Windows Cloud — Control Center</title>
+  <title>Apex Cloud — Control Center</title>
   <style>
     :root{color-scheme:light;--bg:#f5f7fb;--surface:#fff;--ink:#172033;--muted:#778198;--line:#e8ecf3;--blue:#2864e8;--blue-soft:#edf3ff;--green:#16845b;--shadow:0 12px 36px rgba(29,45,78,.07)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
@@ -28,7 +28,7 @@
 <body>
 <div class="app">
   <aside>
-    <div class="brand"><div class="brand-mark">W</div><span>Windows Cloud</span></div>
+    <div class="brand"><div class="brand-mark">W</div><span>Apex Cloud</span></div>
     <div><div class="nav-label">WORKSPACE</div><nav class="nav" aria-label="Main navigation">
       <a class="active" href="#overview"><span>▦</span>Overview</a>
       <a href="#machines"><span>▣</span>My machines</a>
@@ -64,7 +64,7 @@
         <div class="actions"><button class="btn btn-primary" id="savePreview" type="button">Save preview settings</button><span class="sub" id="saveMessage" role="status" aria-live="polite"></span></div>
       </section>
     </div>
-    <div class="footer" id="help">Windows Cloud · Foundation UI · No telemetry · No credentials stored in this page</div>
+    <div class="footer" id="help">Apex Cloud · Control Center · Secure connection required</div>
   </main>
 </div>
 <script>
@@ -83,5 +83,6 @@
     $("saveMessage").textContent = "Preview updated in this page only. Apply resource values in .env, then recreate the VM container.";
   });
 </script>
+  <script src="./connection.js" defer></script>
 </body>
 </html>
