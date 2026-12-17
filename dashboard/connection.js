@@ -49,6 +49,7 @@
   const $ = (id) => document.getElementById(id);
   const urlInput = $("apexApiUrl");
   const tokenInput = $("apexApiToken");
+  urlInput.value = window.location.origin;
   const message = $("apexMessage");
   const connectButton = $("apexConnect");
   const refreshButton = $("apexRefresh");
