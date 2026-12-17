@@ -7,7 +7,7 @@ const SOCKET = process.env.DOCKER_SOCKET || "/var/run/docker.sock";
 const CONTAINER = process.env.WINDOWS_CONTAINER_NAME || "windows";
 const TOKEN = process.env.DASHBOARD_API_TOKEN || "";
 
-if (Buffer.byteLength(TOKEN) < 32) {
+if (Buffer.byteLength(TOKEN) < 32 || TOKEN.startsWith("replace-with-")) {
   console.error("DASHBOARD_API_TOKEN must be set to a random value of at least 32 bytes.");
   process.exit(1);
 }
