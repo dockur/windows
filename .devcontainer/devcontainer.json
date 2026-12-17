@@ -1,14 +1,21 @@
 {
-  "name": "Windows 11 Pro",
+  "name": "Apex Cloud",
   "service": "windows",
   "containerEnv": {
     "VERSION": "11"
   },
-  "forwardPorts": [8006],
+  "forwardPorts": [
+    8006,
+    8080
+  ],
   "portsAttributes": {
     "8006": {
-      "label": "Web",
+      "label": "Windows VM",
       "onAutoForward": "notify"
+    },
+    "8080": {
+      "label": "Apex Cloud Dashboard",
+      "onAutoForward": "openBrowser"
     }
   },
   "otherPortsAttributes": {
