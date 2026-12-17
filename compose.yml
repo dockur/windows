@@ -4,16 +4,51 @@ services:
     container_name: windows
     environment:
       VERSION: "11"
+      CPU_CORES: ${WINDOWS_CPU_CORES:-8}
+      RAM_SIZE: ${WINDOWS_RAM_SIZE:-32G}
+      DISK_SIZE: ${WINDOWS_DISK_SIZE:-128G}
+      GPU: ${WINDOWS_GPU:-N}
+      VRAM_SIZE: ${WINDOWS_VRAM_SIZE:-4G}
     devices:
       - /dev/kvm
       - /dev/net/tun
     cap_add:
       - NET_ADMIN
     ports:
-      - 8006:8006
-      - 3389:3389/tcp
-      - 3389:3389/udp
+      - "127.0.0.1:8006:8006"
+      - "127.0.0.1:3389:3389/tcp"
+      - "127.0.0.1:3389:3389/udp"
     volumes:
       - ./windows:/storage
     restart: always
     stop_grace_period: 2m
+
+  dashboard-api:
+    build:
+      context: .
+      dockerfile: dashboard/api/Dockerfile
+    container_name: windows-dashboard-api
+    environment:
+      PORT: "8787"
+      HOST: "0.0.0.0"
+      DOCKER_SOCKET: /var/run/docker.sock
+      WINDOWS_CONTAINER_NAME: windows
+      DASHBOARD_API_TOKEN: ${DASHBOARD_API_TOKEN:?Set DASHBOARD_API_TOKEN in .env}
+    group_add:
+      - "${DOCKER_GID:?Set DOCKER_GID to the Docker socket group ID in .env}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on:
+      - windows
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
