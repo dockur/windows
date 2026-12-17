@@ -1,6 +1,11 @@
 {
   "name": "Apex Cloud",
   "service": "windows",
+  "runServices": [
+    "windows",
+    "dashboard-api",
+    "dashboard"
+  ],
   "containerEnv": {
     "VERSION": "11"
   },
