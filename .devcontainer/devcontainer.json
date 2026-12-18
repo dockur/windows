@@ -4,14 +4,16 @@
   "runServices": [
     "windows",
     "dashboard-api",
-    "dashboard"
+    "dashboard",
+    "guacamole"
   ],
   "containerEnv": {
     "VERSION": "11"
   },
   "forwardPorts": [
     8006,
-    8080
+    8080,
+    8081
   ],
   "portsAttributes": {
     "8006": {
@@ -21,6 +23,10 @@
     "8080": {
       "label": "Apex Cloud Dashboard",
       "onAutoForward": "openBrowser"
+    },
+    "8081": {
+      "label": "Apex Cloud Remote Desktop",
+      "onAutoForward": "notify"
     }
   },
   "otherPortsAttributes": {
