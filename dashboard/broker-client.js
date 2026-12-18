@@ -32,7 +32,7 @@
     <button class="apex-upgrade" id="apexBrokerUpgrade" type="button" hidden>Upgrade to Paid</button>
     <button class="apex-login" id="apexBrokerCreate" type="button" hidden>Create Windows PC</button>
     <div id="apexBrokerMachines" class="apex-machine-list"></div>
-    <div class="apex-session-note">Each account gets its own Windows VM and private RDP route. Browser streaming uses the private Guacamole gateway when the cloud-host profile and secrets are configured.</div>
+    <div class="apex-session-note">Each account gets its own Windows VM and private RDP route. KVM desktops use the private Guacamole gateway; AWS desktops open AWS WorkSpaces Web Access in a new tab.</div>
   `;
   const welcome = root.querySelector(".welcome");
   welcome ? welcome.insertAdjacentElement("afterend", panel) : root.prepend(panel);
@@ -115,14 +115,67 @@
           method: "POST",
           headers: { "X-Apex-Session-Credential": result.streamCredential }
         });
-        if (!window.ApexGuacClient) throw new Error("The browser streaming client did not load.");
         viewer = document.createElement("div");
         viewer.className = "apex-remote-viewer";
         row.insertAdjacentElement("afterend", viewer);
-        const remote = window.ApexGuacClient.mount(viewer, streamResult.stream);
-        activeStreams.set(sessionId, remote);
-        status("Your private Windows desktop stream is starting. The session expires at " + new Date(result.session.expiresAt).toLocaleTimeString() + ".", "good");
-        create.textContent = "Connected";
+        if (streamResult.stream.adapter === "aws-workspaces-web-access") {
+          activeStreams.set(sessionId, { disconnect() {} });
+          const showAwsResult = (data) => {
+            viewer.replaceChildren();
+            if (data.stream?.state === "starting") {
+              const note = document.createElement("p");
+              note.textContent = "Your AWS cloud PC is starting. Check again in a minute.";
+              const retry = document.createElement("button");
+              retry.type = "button";
+              retry.className = "apex-login";
+              retry.textContent = "Check connection";
+              retry.addEventListener("click", async () => {
+                retry.disabled = true;
+                try {
+                  const next = await broker("/v1/sessions/" + encodeURIComponent(sessionId) + "/stream", {
+                    method: "POST",
+                    headers: { "X-Apex-Session-Credential": result.streamCredential }
+                  });
+                  showAwsResult(next);
+                } catch (error) {
+                  status(error.message, "bad");
+                  retry.disabled = false;
+                }
+              });
+              viewer.append(note, retry);
+              status("AWS is starting your cloud PC. Keep this page open and check again shortly.", "good");
+              create.textContent = "Starting…";
+              create.disabled = true;
+              return;
+            }
+            if (typeof data.stream?.launchUrl !== "string") throw new Error("AWS did not return a browser sign-in URL.");
+            const link = document.createElement("a");
+            link.href = data.stream.launchUrl;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.className = "apex-login";
+            link.textContent = "Open your Windows PC";
+            link.style.display = "inline-block";
+            link.style.textDecoration = "none";
+            link.style.margin = "10px 0";
+            link.style.padding = "11px 14px";
+            link.style.borderRadius = "9px";
+            link.style.fontWeight = "700";
+            const note = document.createElement("p");
+            note.textContent = "AWS WorkSpaces opens in a new tab. Sign in there with your assigned WorkSpaces directory account.";
+            viewer.append(note, link);
+            status("Your AWS Windows PC is ready. Open it in the new tab; the session expires at " + new Date(result.session.expiresAt).toLocaleTimeString() + ".", "good");
+            create.textContent = "Connected";
+            create.disabled = true;
+          };
+          showAwsResult(streamResult);
+        } else {
+          if (!window.ApexGuacClient) throw new Error("The browser streaming client did not load.");
+          const remote = window.ApexGuacClient.mount(viewer, streamResult.stream);
+          activeStreams.set(sessionId, remote);
+          status("Your private Windows desktop stream is starting. The session expires at " + new Date(result.session.expiresAt).toLocaleTimeString() + ".", "good");
+          create.textContent = "Connected";
+        }
         const revoke = document.createElement("button");
         revoke.className = "apex-logout";
         revoke.type = "button";

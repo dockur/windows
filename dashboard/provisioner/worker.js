@@ -158,7 +158,7 @@ async function claimJob() {
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      "SELECT j.id AS job_id,j.machine_id,m.owner_subject,m.name FROM apex_provisioning_jobs j JOIN apex_machines m ON m.id=j.machine_id WHERE j.status='pending' AND m.deleted_at IS NULL ORDER BY j.created_at LIMIT 1 FOR UPDATE OF j SKIP LOCKED"
+      "SELECT j.id AS job_id,j.machine_id,m.owner_subject,m.name FROM apex_provisioning_jobs j JOIN apex_machines m ON m.id=j.machine_id WHERE j.status='pending' AND m.provider='docker-kvm' AND m.deleted_at IS NULL ORDER BY j.created_at LIMIT 1 FOR UPDATE OF j SKIP LOCKED"
     );
     if (!result.rowCount) { await client.query("COMMIT"); return null; }
     const row = result.rows[0];

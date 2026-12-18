@@ -29,6 +29,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check dashboard/broker/server.js
+          node --check dashboard/broker/workspaces-provider.js
+          node --check dashboard/broker/aws-workspaces-worker.js
           node --check dashboard/provisioner/worker.js
           node --check dashboard/broker/billing.js
           node --check dashboard/web-server.js
@@ -38,6 +40,9 @@ jobs:
           node --check dashboard/remote-guacamole.js
           node --check dashboard/app.js
           node --check dashboard/service-worker.js
+
+      - name: Run broker tests
+        run: npm run check --prefix dashboard/broker
 
       - name: Validate PWA manifest
         run: node -e "JSON.parse(require('fs').readFileSync('dashboard/manifest.webmanifest', 'utf8'))"
@@ -50,4 +55,6 @@ jobs:
           MACHINE_CREDENTIAL_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
           GUACAMOLE_JSON_SECRET: 0123456789abcdef0123456789abcdef
           CLOUDFLARE_TUNNEL_TOKEN: test-placeholder-tunnel-token
-        run: docker compose -f compose.yml -f compose.cloudflare.yml -f compose.apex-cloud.yml config --quiet
+        run: |
+          docker compose -f compose.yml -f compose.cloudflare.yml -f compose.apex-cloud.yml config --quiet
+          docker compose -f compose.yml -f compose.aws-workspaces.yml --profile aws-workspaces config --quiet

@@ -1,0 +1,32 @@
+# Optional AWS WorkSpaces Personal deployment overlay.
+# Uses AWS WorkSpaces Web Access; does not require a KVM host or Docker socket.
+services:
+  session-broker:
+    environment:
+      APEX_MACHINE_PROVIDER: aws-workspaces
+      AWS_WORKSPACES_ENABLED: ${AWS_WORKSPACES_ENABLED:-false}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_WORKSPACES_DIRECTORY_ID: ${AWS_WORKSPACES_DIRECTORY_ID:-}
+      AWS_WORKSPACES_BUNDLE_ID: ${AWS_WORKSPACES_BUNDLE_ID:-}
+      AWS_WORKSPACES_AUTOSTOP_MINUTES: ${AWS_WORKSPACES_AUTOSTOP_MINUTES:-60}
+      AWS_WORKSPACES_WEB_ACCESS_URL: ${AWS_WORKSPACES_WEB_ACCESS_URL:-}
+
+  aws-workspaces-worker:
+    profiles: ["aws-workspaces"]
+    build:
+      context: .
+      dockerfile: dashboard/broker/Dockerfile
+    container_name: apex-aws-workspaces-worker
+    command: ["node", "aws-workspaces-worker.js"]
+    environment:
+      DATABASE_URL: postgres://apex:${BROKER_DB_PASSWORD:?Set BROKER_DB_PASSWORD in .env}@broker-db:5432/apex
+      AWS_WORKSPACES_ENABLED: ${AWS_WORKSPACES_ENABLED:-false}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_WORKSPACES_DIRECTORY_ID: ${AWS_WORKSPACES_DIRECTORY_ID:-}
+      AWS_WORKSPACES_BUNDLE_ID: ${AWS_WORKSPACES_BUNDLE_ID:-}
+      AWS_WORKSPACES_AUTOSTOP_MINUTES: ${AWS_WORKSPACES_AUTOSTOP_MINUTES:-60}
+      AWS_WORKSPACES_POLL_MS: "15000"
+    depends_on:
+      session-broker:
+        condition: service_healthy
+    restart: unless-stopped

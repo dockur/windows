@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import pg from "pg";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { createSubscriptionCheckout, handleStripeWebhook } from "./billing.js";
+import { createWorkSpacesProvider } from "./workspaces-provider.js";
 
 const { Pool } = pg;
 const PORT = Number(process.env.PORT || 8788);
@@ -20,6 +21,8 @@ const OWNER_OIDC_SUB = process.env.OWNER_OIDC_SUB || "";
 const MACHINE_CREDENTIAL_KEY = Buffer.from(process.env.MACHINE_CREDENTIAL_KEY || "", "base64");
 const GUACAMOLE_JSON_SECRET = process.env.GUACAMOLE_JSON_SECRET || "";
 const GUACAMOLE_INTERNAL_URL = (process.env.GUACAMOLE_INTERNAL_URL || "").replace(/\/$/, "");
+const MACHINE_PROVIDER = process.env.APEX_MACHINE_PROVIDER || "docker-kvm";
+const AWS_WORKSPACES_WEB_ACCESS_URL = process.env.AWS_WORKSPACES_WEB_ACCESS_URL || "";
 
 if (!ISSUER || !AUDIENCE || !JWKS_URL || !DATABASE_URL || !AUTHORIZATION_ENDPOINT || !TOKEN_ENDPOINT || !CLIENT_ID) {
   console.error("OIDC_ISSUER, OIDC_AUDIENCE, OIDC_JWKS_URL, OIDC_AUTHORIZATION_ENDPOINT, OIDC_TOKEN_ENDPOINT, OIDC_CLIENT_ID, and DATABASE_URL are required.");
@@ -99,7 +102,7 @@ async function ensureUser(client, identity) {
 }
 
 function safeMachine(row) {
-  return { id: row.id, name: row.name, platform: row.platform, status: row.status, createdAt: row.created_at };
+  return { id: row.id, name: row.name, platform: row.platform, status: row.status, createdAt: row.created_at, provider: row.provider || "docker-kvm" };
 }
 
 function decryptStoredSecret(value) {
@@ -203,13 +206,28 @@ async function closeGuacamoleSession(session) {
   if (!response.ok && response.status !== 404) throw new Error("Could not invalidate the remote desktop access token");
 }
 
+async function stopAwsWorkspaceIfIdle(machineId, workspaceId, sessionId) {
+  const active = await pool.query(
+    "SELECT 1 FROM apex_sessions WHERE machine_id=$1 AND id<>$2 AND state='active' AND revoked_at IS NULL AND expires_at>now() LIMIT 1",
+    [machineId, sessionId]
+  );
+  if (!active.rowCount) {
+    const aws = createWorkSpacesProvider({ env: process.env });
+    const workspace = await aws.describe(workspaceId);
+    if (workspace?.state === "AVAILABLE") await aws.stop(workspaceId);
+  }
+}
+
 async function reapExpiredSessions() {
   const result = await pool.query(
-    "SELECT id,guac_auth_ciphertext FROM apex_sessions WHERE guac_auth_ciphertext IS NOT NULL AND (expires_at <= now() OR revoked_at IS NOT NULL) ORDER BY expires_at LIMIT 50"
+    "SELECT s.id,s.guac_auth_ciphertext,m.id AS machine_id,m.provider,m.provider_ref FROM apex_sessions s JOIN apex_machines m ON m.id=s.machine_id AND m.owner_subject=s.owner_subject WHERE (s.guac_auth_ciphertext IS NOT NULL OR (m.provider='aws-workspaces' AND s.state='active')) AND (s.expires_at <= now() OR s.revoked_at IS NOT NULL) ORDER BY s.expires_at LIMIT 50"
   );
   for (const session of result.rows) {
     try {
       await closeGuacamoleSession(session);
+      if (session.provider === "aws-workspaces" && session.provider_ref && process.env.AWS_WORKSPACES_ENABLED === "true") {
+        await stopAwsWorkspaceIfIdle(session.machine_id, session.provider_ref, session.id);
+      }
       await pool.query("UPDATE apex_sessions SET guac_auth_ciphertext=NULL,state=CASE WHEN revoked_at IS NULL THEN 'expired' ELSE 'revoked' END WHERE id=$1", [session.id]);
     } catch (error) {
       console.warn("Could not close an expired remote stream:", error.message);
@@ -325,9 +343,19 @@ async function handle(req, res) {
           send(res, 409, { error: "Machine limit reached for this plan.", limit });
           return;
         }
-        const created = await client.query(
-          "INSERT INTO apex_machines (owner_subject,name,platform,status) VALUES ($1,$2,'windows-11','provisioning') RETURNING id,name,platform,status,created_at",
-          [identity.subject, name]
+        if (!["docker-kvm", "aws-workspaces"].includes(MACHINE_PROVIDER)) { send(res, 503, { error: "The configured machine provider is not supported" }); return; }
+      if (MACHINE_PROVIDER === "aws-workspaces") {
+        if (process.env.AWS_WORKSPACES_ENABLED !== "true") { send(res, 503, { error: "AWS WorkSpaces provisioning is not enabled by the operator" }); return; }
+        if (!process.env.AWS_REGION || !process.env.AWS_WORKSPACES_DIRECTORY_ID || !process.env.AWS_WORKSPACES_BUNDLE_ID) {
+          send(res, 503, { error: "AWS WorkSpaces region, directory, and bundle must be configured before creating desktops" }); return;
+        }
+        let webAccessUrl;
+        try { webAccessUrl = new URL(AWS_WORKSPACES_WEB_ACCESS_URL); } catch { send(res, 503, { error: "The organization WorkSpaces Web Access URL is not configured" }); return; }
+        if (webAccessUrl.protocol !== "https:") { send(res, 503, { error: "The organization WorkSpaces Web Access URL must use HTTPS" }); return; }
+      }
+      const created = await client.query(
+          "INSERT INTO apex_machines (owner_subject,name,platform,status,provider) VALUES ($1,$2,'windows-11','provisioning',$3) RETURNING id,name,platform,status,provider,created_at",
+          [identity.subject, name, MACHINE_PROVIDER]
         );
         const machine = created.rows[0];
         await client.query("INSERT INTO apex_provisioning_jobs (machine_id,status) VALUES ($1,'pending')", [machine.id]);
@@ -347,7 +375,7 @@ async function handle(req, res) {
 
     if (req.method === "GET" && url.pathname === "/v1/machines") {
       const result = await client.query(
-        "SELECT id, name, platform, status, created_at FROM apex_machines WHERE owner_subject = $1 AND deleted_at IS NULL ORDER BY created_at DESC",
+        "SELECT id, name, platform, status, provider, created_at FROM apex_machines WHERE owner_subject = $1 AND deleted_at IS NULL ORDER BY created_at DESC",
         [identity.subject]
       );
       send(res, 200, { machines: result.rows.map(safeMachine) });
@@ -361,7 +389,7 @@ async function handle(req, res) {
         send(res, 400, { error: "machineId is required" }); return;
       }
       const machine = await client.query(
-        "SELECT id, name, platform, status FROM apex_machines WHERE id = $1 AND owner_subject = $2 AND deleted_at IS NULL FOR UPDATE",
+        "SELECT id, name, platform, status, provider, provider_ref FROM apex_machines WHERE id = $1 AND owner_subject = $2 AND deleted_at IS NULL FOR UPDATE",
         [body.machineId, identity.subject]
       );
       if (!machine.rowCount) { send(res, 404, { error: "Machine not found" }); return; }
@@ -382,7 +410,7 @@ async function handle(req, res) {
       send(res, 201, {
         session: { id: sessionId, state: "pending", expiresAt: expiresAt.toISOString() },
         streamCredential: sessionSecret,
-        stream: { state: "adapter-not-configured", endpoint: null }
+        stream: machine.rows[0].provider === "aws-workspaces" ? { state: "launch-required", adapter: "aws-workspaces-web-access", endpoint: "/v1/sessions/" + sessionId + "/stream" } : { state: "adapter-not-configured", endpoint: null }
       });
       return;
     }
@@ -401,7 +429,7 @@ async function handle(req, res) {
 
     if (match && !match[2] && req.method === "DELETE") {
       const current = await client.query(
-        "SELECT id,guac_auth_ciphertext FROM apex_sessions WHERE id=$1 AND owner_subject=$2 AND revoked_at IS NULL",
+        "SELECT s.id,s.guac_auth_ciphertext,m.id AS machine_id,m.provider,m.provider_ref FROM apex_sessions s JOIN apex_machines m ON m.id=s.machine_id AND m.owner_subject=s.owner_subject WHERE s.id=$1 AND s.owner_subject=$2 AND s.revoked_at IS NULL",
         [match[1], identity.subject]
       );
       if (!current.rowCount) { send(res, 404, { error: "Session not found or already revoked" }); return; }
@@ -416,8 +444,11 @@ async function handle(req, res) {
       try {
         await closeGuacamoleSession(current.rows[0]);
         await client.query("UPDATE apex_sessions SET guac_auth_ciphertext=NULL WHERE id=$1", [match[1]]);
+        if (current.rows[0].provider === "aws-workspaces" && current.rows[0].provider_ref) {
+          await stopAwsWorkspaceIfIdle(current.rows[0].machine_id, current.rows[0].provider_ref, match[1]);
+        }
       } catch (error) {
-        console.warn("Remote stream revocation will be retried:", error.message);
+        console.warn("Remote stream revocation or WorkSpace stop failed:", error.message);
       }
       send(res, 200, { ok: true, sessionId: match[1], state: "revoked" });
       return;
@@ -427,11 +458,33 @@ async function handle(req, res) {
       const supplied = req.headers["x-apex-session-credential"] || "";
       const hash = crypto.createHash("sha256").update(String(supplied)).digest("hex");
       const session = await client.query(
-        "SELECT s.id,s.expires_at,m.id AS machine_id,m.status,m.container_name,m.credential_ciphertext FROM apex_sessions s JOIN apex_machines m ON m.id=s.machine_id AND m.owner_subject=s.owner_subject WHERE s.id=$1 AND s.owner_subject=$2 AND s.token_hash=$3 AND s.state='pending' AND s.revoked_at IS NULL AND s.expires_at>now() AND m.status='ready' AND m.deleted_at IS NULL",
+        "SELECT s.id,s.expires_at,m.id AS machine_id,m.status,m.provider,m.provider_ref,m.container_name,m.credential_ciphertext FROM apex_sessions s JOIN apex_machines m ON m.id=s.machine_id AND m.owner_subject=s.owner_subject WHERE s.id=$1 AND s.owner_subject=$2 AND s.token_hash=$3 AND s.state='pending' AND s.revoked_at IS NULL AND s.expires_at>now() AND m.status='ready' AND m.deleted_at IS NULL",
         [match[1], identity.subject, hash]
       );
       if (!session.rowCount) { send(res, 401, { error: "Session credential is invalid, expired, revoked, or the desktop is not ready" }); return; }
       try {
+        if (session.rows[0].provider === "aws-workspaces") {
+          let launchUrl;
+          try { launchUrl = new URL(AWS_WORKSPACES_WEB_ACCESS_URL); } catch { throw Object.assign(new Error("AWS WorkSpaces Web Access URL is not configured"), { statusCode: 503 }); }
+          if (launchUrl.protocol !== "https:") throw Object.assign(new Error("AWS WorkSpaces Web Access URL must use HTTPS"), { statusCode: 503 });
+          if (!session.rows[0].provider_ref) throw Object.assign(new Error("AWS WorkSpace reference is missing"), { statusCode: 503 });
+          const aws = createWorkSpacesProvider({ env: process.env });
+          const workspace = await aws.describe(session.rows[0].provider_ref);
+          if (!workspace) throw Object.assign(new Error("AWS WorkSpace could not be found"), { statusCode: 404 });
+          if (workspace.state === "STOPPED") {
+            await aws.start(session.rows[0].provider_ref);
+            send(res, 202, { stream: { adapter: "aws-workspaces-web-access", state: "starting", message: "Your cloud PC is starting. Try connecting again in a few minutes." } });
+            return;
+          }
+          if (workspace.state !== "AVAILABLE") {
+            send(res, 409, { error: "AWS WorkSpace is not ready for browser access", state: workspace.state });
+            return;
+          }
+          const saved = await client.query("UPDATE apex_sessions SET state='active' WHERE id=$1 AND owner_subject=$2 AND state='pending' AND revoked_at IS NULL AND expires_at>now() RETURNING id", [match[1], identity.subject]);
+          if (!saved.rowCount) { send(res, 401, { error: "Session was revoked or expired before streaming could start" }); return; }
+          send(res, 200, { stream: { adapter: "aws-workspaces-web-access", launchUrl: launchUrl.toString(), authentication: "Sign in with the assigned WorkSpaces directory account" } });
+          return;
+        }
         const access = await createGuacamoleAccess(identity, match[1], session.rows[0]);
         const saved = await client.query(
           "UPDATE apex_sessions SET state='active',guac_auth_ciphertext=$2,guac_data_source=$3,guac_connection_id=$4 WHERE id=$1 AND owner_subject=$5 AND state='pending' AND revoked_at IS NULL AND expires_at>now() RETURNING id",
@@ -485,6 +538,8 @@ async function ensurePlanSchema() {
   await pool.query("ALTER TABLE apex_machines ADD COLUMN IF NOT EXISTS container_name varchar(128) UNIQUE");
   await pool.query("ALTER TABLE apex_machines ADD COLUMN IF NOT EXISTS credential_ciphertext text");
   await pool.query("ALTER TABLE apex_machines ADD COLUMN IF NOT EXISTS provider_ref varchar(255)");
+  await pool.query("ALTER TABLE apex_machines ADD COLUMN IF NOT EXISTS provider varchar(32) NOT NULL DEFAULT 'docker-kvm' CHECK (provider IN ('docker-kvm', 'aws-workspaces'))");
+  await pool.query("CREATE TABLE IF NOT EXISTS apex_aws_identity_links (oidc_subject varchar(255) PRIMARY KEY REFERENCES apex_users(oidc_subject) ON DELETE CASCADE, directory_user_name varchar(64) NOT NULL UNIQUE, created_at timestamptz NOT NULL DEFAULT now())");
   await pool.query("CREATE TABLE IF NOT EXISTS apex_provisioning_jobs (id bigserial PRIMARY KEY, machine_id uuid NOT NULL UNIQUE REFERENCES apex_machines(id) ON DELETE CASCADE, status varchar(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','complete','failed')), attempts integer NOT NULL DEFAULT 0, last_error text, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now())");
   await pool.query("CREATE INDEX IF NOT EXISTS apex_provisioning_jobs_queue_idx ON apex_provisioning_jobs(status,created_at) WHERE status='pending'");
   await pool.query("CREATE TABLE IF NOT EXISTS apex_billing_events (stripe_event_id varchar(255) PRIMARY KEY, event_type varchar(120) NOT NULL, received_at timestamptz NOT NULL DEFAULT now())");
