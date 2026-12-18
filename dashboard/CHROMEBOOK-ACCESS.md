@@ -17,15 +17,15 @@ This project can be accessed from a Chromebook using Chrome. The Chromebook is t
 3. Add an allow policy limited to your own email address (or a small trusted group). Enable MFA or your identity provider's strongest available sign-in protection.
 4. In the Tunnel's Public Hostname / Published Application route, set:
    - Hostname: the hostname covered by the Access application.
-   - Service: `http://windows:8006`
-   The service name `windows` is the Windows container on the Compose network. Do not route the public hostname to the management API or Docker socket.
+   - Service: `http://dashboard:8080`
+   The service name `dashboard` is the protected Apex Cloud web client on the Compose network. Do not route the public hostname to the Windows viewer, management API, session-broker database, or Docker socket.
 5. Do not create public routes for ports 3389 or 8787. Do not open those ports in the server firewall.
 
-Cloudflare Tunnel makes an outbound connection from the server, so you do not need to expose an inbound port on the cloud server. Cloudflare Access is essential: a tunnel hostname without an Access application/policy can make the desktop viewer reachable by anyone who knows or discovers the URL.
+Cloudflare Tunnel makes an outbound connection from the server, so you do not need to expose an inbound port on the cloud server. Cloudflare Access protects the dashboard edge; OIDC sign-in separately authenticates each Apex Cloud account. Keep both protections enabled.
 
 ## 2. Start the stack
 
-On the Linux cloud server, create `.env` from `.env.example`, set a unique `DASHBOARD_API_TOKEN`, set the correct `DOCKER_GID`, and add:
+On the Linux cloud server, create `.env` from `.env.example`. Set a unique `DASHBOARD_API_TOKEN`, the correct `DOCKER_GID`, a random hex `BROKER_DB_PASSWORD`, and all OIDC values (`OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_JWKS_URL`, `OIDC_AUTHORIZATION_ENDPOINT`, `OIDC_TOKEN_ENDPOINT`, `OIDC_CLIENT_ID`, and `OIDC_REDIRECT_URI`). Register the dashboard as a public OIDC SPA using Authorization Code + PKCE, with the exact dashboard URL as its allowed callback. The identity provider must issue JWT access tokens for the configured API audience. Also add:
 
 ```dotenv
 CLOUDFLARE_TUNNEL_TOKEN=paste-your-secret-tunnel-token-here
@@ -44,9 +44,9 @@ If you also have a compatible Linux render device and intentionally want to try 
 1. Open ChromeOS and connect to the internet.
 2. Visit your protected hostname, such as `https://windows.example.com`.
 3. Complete the Cloudflare Access sign-in and MFA check.
-4. The Windows web viewer should load in the browser. Use the Chromebook keyboard and trackpad to interact with the Windows desktop.
+4. The Apex Cloud dashboard should load in the browser. Sign in through the configured OIDC identity provider. Keyboard/mouse and tablet controls are prepared in the client, but desktop streaming remains unavailable until a per-user VM and streaming adapter are deployed.
 
-The web viewer is the compatibility path for Chromebooks; you do not need to install the Windows RDP client. The viewer is served by the Windows container on port 8006.
+The dashboard is the browser/PWA entry point; you do not need to install the Windows RDP client. The raw viewer remains private until sessions are isolated and brokered.
 
 ## Security and performance notes
 

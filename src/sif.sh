@@ -288,7 +288,7 @@ addQXLDriver() {
   done
 
   mkdir -p "$destination" || return 1
-  cp -Lr "$source/." "$destination" || return 1
+  cp -LR "$source/." "$destination" || return 1
 
   return 0
 }
@@ -322,7 +322,7 @@ addVMSVGADriver() {
   done
 
   mkdir -p "$destination" || return 1
-  cp -Lr "$source/." "$destination" || return 1
+  cp -LR "$source/." "$destination" || return 1
 
   return 0
 }
@@ -522,7 +522,7 @@ addBalloonDriver() {
   done
 
   mkdir -p "$destination" || return 1
-  cp -Lr "$source/." "$destination" || return 1
+  cp -LR "$source/." "$destination" || return 1
 
   return 0
 }
@@ -560,8 +560,8 @@ addSataDriver() {
   fi
 
   mkdir -p "$destination" || return 1
-  cp -Lr "$drivers/sata/xp/$arch/." "$destination" || return 1
-  cp -Lr "$drivers/sata/xp/$arch/." "$target" || return 1
+  cp -LR "$drivers/sata/xp/$arch/." "$destination" || return 1
+  cp -LR "$drivers/sata/xp/$arch/." "$target" || return 1
 
   addSIFEntry "$file" "SCSI.Load" 'iaStor=iaStor.sys,4' || return 1
   addSIFEntry "$file" "FileFlags" 'iaStor.sys = 16' || return 1

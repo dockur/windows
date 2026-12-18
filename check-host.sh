@@ -46,8 +46,17 @@ else
   fail "Only ${disk_gib:-unknown} GiB free in the current filesystem; target is at least ${MIN_DISK_GIB} GiB."
 fi
 
-[[ -c /dev/kvm ]] && pass "/dev/kvm is available." || fail "/dev/kvm is missing; enable hardware virtualization and KVM on the Linux host."
-[[ -c /dev/net/tun ]] && pass "/dev/net/tun is available." || fail "/dev/net/tun is missing; enable TUN support on the Linux host."
+if [[ -c /dev/kvm ]]; then
+  pass "/dev/kvm is available."
+else
+  fail "/dev/kvm is missing; enable hardware virtualization and KVM on the Linux host."
+fi
+
+if [[ -c /dev/net/tun ]]; then
+  pass "/dev/net/tun is available."
+else
+  fail "/dev/net/tun is missing; enable TUN support on the Linux host."
+fi
 
 if [[ -e /dev/dri/renderD128 ]]; then
   pass "GPU render node /dev/dri/renderD128 exists; optional GPU overlay may be usable."

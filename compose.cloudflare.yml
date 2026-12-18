@@ -1,4 +1,4 @@
-# Optional browser access from a Chromebook or any modern browser.
+# Optional browser access to the Apex Cloud dashboard.
 # Protect the published hostname with a Cloudflare Access application before use.
 services:
   cloudflared:
@@ -8,5 +8,5 @@ services:
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}
     depends_on:
-      - windows
+      - dashboard
     restart: unless-stopped

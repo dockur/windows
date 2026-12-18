@@ -3,14 +3,15 @@ import fs from "node:fs";
 import path from "node:path";
 
 const PORT = Number(process.env.PORT || 8080);
-const API_HOST = process.env.API_HOST || "dashboard-api";
-const API_PORT = Number(process.env.API_PORT || 8787);
+const BROKER_HOST = process.env.BROKER_HOST || "session-broker";
+const BROKER_PORT = Number(process.env.BROKER_PORT || 8788);
 const ROOT = path.resolve(process.env.STATIC_ROOT || "/app");
 const TYPES = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".png": "image/png",
   ".ico": "image/x-icon"
 };
@@ -28,19 +29,25 @@ function send(res, status, body, type = "text/plain; charset=utf-8") {
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (url.pathname.startsWith("/api/")) {
+  if (url.pathname.startsWith("/broker/") || url.pathname === "/billing/webhook") {
+    const brokerPath = url.pathname === "/billing/webhook" ? url.pathname : (url.pathname.slice("/broker".length) || "/");
     const proxy = http.request({
-      hostname: API_HOST,
-      port: API_PORT,
-      path: url.pathname + url.search,
+      hostname: BROKER_HOST,
+      port: BROKER_PORT,
+      path: brokerPath + url.search,
       method: req.method,
-      headers: { ...req.headers, host: API_HOST }
+      headers: { ...req.headers, host: BROKER_HOST }
     }, (upstream) => {
       res.writeHead(upstream.statusCode || 502, upstream.headers);
       upstream.pipe(res);
     });
-    proxy.on("error", () => send(res, 502, "Management API unavailable"));
+    proxy.on("error", () => send(res, 502, "Session broker unavailable"));
     req.pipe(proxy);
+    return;
+  }
+
+  if (url.pathname.startsWith("/api/")) {
+    send(res, 404, "Legacy single-machine admin API is not available through the public dashboard");
     return;
   }
 

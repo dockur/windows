@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d19">
+  <meta name="description" content="Apex Cloud is building personal cloud desktops you can access from Chromebooks, tablets, and more.">
+  <title>Apex Cloud — Your PC, anywhere</title>
+  <style>
+    :root{color-scheme:dark;--bg:#080d19;--panel:#111a2c;--muted:#a9b6cc;--text:#f5f8ff;--blue:#6d8cff;--cyan:#53d9e8;--line:#26334d}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 75% 8%,#1c2c58 0,transparent 34%),var(--bg);color:var(--text);font:16px/1.6 Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    a{color:inherit}.wrap{width:min(1120px,calc(100% - 40px));margin:auto}.nav{display:flex;align-items:center;justify-content:space-between;padding:24px 0}.brand{display:flex;align-items:center;gap:11px;font-weight:800;letter-spacing:.02em}.logo{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--blue),var(--cyan));color:#07101e;font-weight:950}.nav a{color:var(--muted);text-decoration:none;font-size:14px}.nav a:hover{color:white}
+    .hero{padding:94px 0 84px;display:grid;grid-template-columns:1.1fr .9fr;gap:52px;align-items:center}.eyebrow{display:inline-flex;align-items:center;gap:8px;border:1px solid #34466d;background:#111d36;border-radius:99px;padding:6px 12px;color:#cbd7ff;font-size:12px;font-weight:700;letter-spacing:.09em;text-transform:uppercase}.dot{width:7px;height:7px;border-radius:50%;background:#65e5c1;box-shadow:0 0 12px #65e5c1}.hero h1{font-size:clamp(46px,7vw,76px);line-height:1.02;letter-spacing:-.055em;margin:22px 0}.gradient{background:linear-gradient(90deg,#fff 12%,#9db2ff 55%,#61ddea);-webkit-background-clip:text;background-clip:text;color:transparent}.lead{max-width:590px;color:var(--muted);font-size:18px}.actions{display:flex;gap:12px;flex-wrap:wrap;margin-top:30px}.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:12px;padding:13px 18px;font-weight:750;border:1px solid var(--line)}.primary{background:linear-gradient(110deg,#8ba1ff,#62dce9);color:#07101e;border:0}.secondary{background:#111a2c}.note{color:#8090aa;font-size:12px;margin-top:16px}
+    .mock{border:1px solid #34415e;border-radius:22px;padding:14px;background:linear-gradient(145deg,#18243c,#0d1423);box-shadow:0 30px 90px #0008;transform:perspective(1000px) rotateY(-5deg) rotateX(2deg)}.mocktop{display:flex;gap:6px;padding:3px 4px 13px}.mocktop i{width:8px;height:8px;border-radius:50%;background:#61708d}.screen{min-height:300px;border-radius:13px;padding:22px;background:linear-gradient(140deg,#182a4b,#101a2b 60%,#172e42);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;position:relative}.screen:after{content:"";position:absolute;width:240px;height:240px;border-radius:50%;right:-50px;top:-80px;background:#6889ff33;filter:blur(4px)}.screen small{color:#9fb2d7;letter-spacing:.12em;text-transform:uppercase;font-weight:700}.screen strong{font-size:28px;line-height:1.1;max-width:250px}.chips{display:flex;gap:8px;flex-wrap:wrap}.chip{font-size:11px;color:#c9d5ef;border:1px solid #455a7b;background:#1a2a45;border-radius:7px;padding:6px 9px}.windowbar{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #34415e;margin-top:14px;padding:12px 4px 2px;color:#9caac2;font-size:12px}
+    section{padding:62px 0}.section-head{max-width:650px;margin-bottom:28px}.section-head h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.035em;line-height:1.15;margin:0 0 10px}.section-head p{color:var(--muted);margin:0}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{background:linear-gradient(160deg,#131f34,#0e1626);border:1px solid var(--line);border-radius:17px;padding:22px}.icon{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:#24375b;color:#a9bcff;font-size:20px}.card h3{margin:16px 0 6px;font-size:18px}.card p{margin:0;color:var(--muted);font-size:14px}.status{display:inline-block;margin-top:14px;color:#a9bcff;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+    .plans{display:grid;grid-template-columns:1fr 1fr;gap:16px}.plan{border:1px solid var(--line);border-radius:18px;padding:24px;background:#101a2b}.plan.featured{border-color:#647fe0;background:linear-gradient(145deg,#18284b,#101a2b)}.plan h3{margin:0;font-size:22px}.plan .tag{color:var(--cyan);font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.1em}.plan p,.plan li{color:var(--muted);font-size:14px}.plan ul{padding-left:20px}.fine{font-size:12px;color:#8593aa;margin-top:16px}
+    .roadmap{border:1px solid var(--line);border-radius:18px;padding:24px;background:#0e1728}.roadmap ol{margin:0;padding-left:20px;color:var(--muted)}.roadmap li{padding:5px 0}.footer{border-top:1px solid var(--line);padding:26px 0 40px;color:#8795ac;font-size:13px;display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+    @media(max-width:800px){.hero{grid-template-columns:1fr;padding:60px 0}.mock{transform:none}.grid{grid-template-columns:1fr}.plans{grid-template-columns:1fr}.nav{padding:18px 0}.hero h1{font-size:52px}}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+  <header class="wrap nav">
+    <div class="brand"><span class="logo">A</span><span>APEX CLOUD</span></div>
+    <nav aria-label="Main navigation"><a href="#features">Features</a> &nbsp;&nbsp; <a href="#plans">Plans</a> &nbsp;&nbsp; <a href="https://github.com/jaedynchappell-cpu/windows">GitHub ↗</a></nav>
+  </header>
+  <main>
+    <div class="wrap hero">
+      <div>
+        <span class="eyebrow"><span class="dot"></span> Building in public</span>
+        <h1>Your PC.<br><span class="gradient">Anywhere.</span></h1>
+        <p class="lead">Apex Cloud is building personal cloud desktops that you can access from a Chromebook, tablet, or other device — without needing a powerful computer at home.</p>
+        <div class="actions"><a class="btn primary" href="https://github.com/jaedynchappell-cpu/windows">Explore the project</a><a class="btn secondary" href="#roadmap">See what's being built</a></div>
+        <p class="note">Early development · Not yet open for public desktop sessions</p>
+      </div>
+      <div class="mock" aria-label="Illustrative preview of an Apex Cloud dashboard">
+        <div class="mocktop"><i></i><i></i><i></i></div>
+        <div class="screen"><small>Apex Cloud / Workspace</small><strong>Your cloud desktop is one step closer.</strong><div class="chips"><span class="chip">Chromebook-ready goal</span><span class="chip">Personal workspaces</span><span class="chip">Secure accounts</span></div></div>
+        <div class="windowbar"><span>APEX WORKSPACE</span><span>PREVIEW CONCEPT</span></div>
+      </div>
+    </div>
+    <section id="features"><div class="wrap">
+      <div class="section-head"><h2>A desktop experience built for more devices.</h2><p>The goal is simple: make a capable Windows desktop easier to reach, even when your everyday device is lightweight.</p></div>
+      <div class="grid">
+        <article class="card"><div class="icon">⌁</div><h3>Chromebook first</h3><p>A browser-based experience designed to make cloud desktops accessible from ChromeOS devices.</p><span class="status">In development</span></article>
+        <article class="card"><div class="icon">▣</div><h3>Your own workspace</h3><p>Each customer should receive a separate desktop and account, keeping sessions and data isolated.</p><span class="status">Foundation in progress</span></article>
+        <article class="card"><div class="icon">✦</div><h3>Room to grow</h3><p>Plans for higher-performance CPU, memory, and graphics options as the infrastructure becomes available.</p><span class="status">Planned</span></article>
+      </div>
+    </div></section>
+    <section id="plans"><div class="wrap">
+      <div class="section-head"><h2>Free to get started. More power when you need it.</h2><p>These are planned tiers, not offers currently available for purchase.</p></div>
+      <div class="plans">
+        <article class="plan"><span class="tag">Planned · Free</span><h3>Free</h3><p>A starter allowance of cloud desktop time, with automatic idle shutdown to help control costs.</p><ul><li>Limited monthly usage</li><li>Standard desktop performance</li><li>Access from supported browsers</li></ul></article>
+        <article class="plan featured"><span class="tag">Planned · Upgrade</span><h3>Plus</h3><p>More usage and higher-performance desktop options for people who need extra power.</p><ul><li>More monthly desktop time</li><li>Higher CPU and memory options</li><li>Optional graphics-focused tiers</li></ul></article>
+      </div>
+      <p class="fine">Exact hour limits, hardware, prices, and availability have not been set. Cloud computing has real operating costs, so free usage will have limits.</p>
+    </div></section>
+    <section id="roadmap"><div class="wrap">
+      <div class="section-head"><h2>Built carefully, one milestone at a time.</h2><p>We won't claim a feature is live until it has been implemented and tested.</p></div>
+      <div class="roadmap"><ol><li>Build the secure account and session foundation.</li><li>Connect an isolated cloud desktop provider and automate provisioning.</li><li>Test real browser streaming on Chromebooks and tablets.</li><li>Measure infrastructure costs and set sustainable free and paid allowances.</li><li>Investigate console support after browser and desktop streaming are reliable.</li></ol></div>
+    </div></section>
+  </main>
+  <footer class="wrap footer"><span>© Apex Cloud · Early development</span><span><a href="https://github.com/jaedynchappell-cpu/windows">Open-source project on GitHub ↗</a></span></footer>
+</body>
+</html>

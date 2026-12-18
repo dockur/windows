@@ -1,0 +1,48 @@
+name: Apex Cloud checks
+
+on:
+  push:
+    branches:
+      - master
+      - codex/web-first-multi-device-platform
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+
+      - name: Install broker dependencies
+        run: npm install --prefix dashboard/broker --package-lock=false --ignore-scripts --no-audit --no-fund
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check dashboard/broker/server.js
+          node --check dashboard/broker/billing.js
+          node --check dashboard/web-server.js
+          node --check dashboard/broker-client.js
+          node --check dashboard/remote-input.js
+          node --check dashboard/remote-session.js
+          node --check dashboard/app.js
+          node --check dashboard/service-worker.js
+
+      - name: Validate PWA manifest
+        run: node -e "JSON.parse(require('fs').readFileSync('dashboard/manifest.webmanifest', 'utf8'))"
+
+      - name: Validate Docker Compose configuration
+        env:
+          DASHBOARD_API_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          DOCKER_GID: "999"
+          BROKER_DB_PASSWORD: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          CLOUDFLARE_TUNNEL_TOKEN: test-placeholder-tunnel-token
+        run: docker compose -f compose.yml -f compose.cloudflare.yml config --quiet

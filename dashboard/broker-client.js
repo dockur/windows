@@ -1,0 +1,243 @@
+(() => {
+  "use strict";
+
+  const root = document.querySelector("main");
+  if (!root) return;
+
+  const style = document.createElement("style");
+  style.textContent = `
+    .apex-account{margin:0 0 22px;padding:20px;background:#fff;border:1px solid #e8ecf3;border-radius:16px;box-shadow:0 12px 36px rgba(29,45,78,.05)}
+    .apex-account-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+    .apex-account h3{margin:0;font-size:16px}.apex-account p{color:#778198;font-size:12px;margin:5px 0 14px}
+.apex-account button{border:0;border-radius:9px;padding:11px 14px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;min-height:44px}
+    .apex-upgrade{background:#f5c542;color:#252a34;margin-top:10px}
+    .apex-login{background:#2864e8;color:#fff}.apex-logout,.apex-revoke{background:#eef2f8;color:#4f5b70}
+    .apex-broker-message{margin-top:12px;padding:10px 12px;border-radius:9px;background:#f3f5f9;color:#657086;font-size:12px}
+    .apex-broker-message[data-kind=bad]{background:#fff0ee;color:#a23a31}
+    .apex-machine-list{display:grid;gap:9px;margin-top:12px}
+    .apex-machine-row{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #e8ecf3;border-radius:11px;padding:12px}
+    .apex-machine-row strong{display:block;font-size:13px}.apex-machine-row small{color:#778198;font-size:11px}
+    .apex-session-note{font-size:11px;color:#80632d;background:#fff8e9;border:1px solid #f1e4c7;border-radius:9px;padding:10px;margin-top:12px}
+    @media(max-width:650px){.apex-machine-row{align-items:flex-start;flex-direction:column}.apex-machine-row button{width:100%}}
+  `;
+  document.head.append(style);
+
+  const panel = document.createElement("section");
+  panel.className = "apex-account";
+  panel.innerHTML = `
+    <div class="apex-account-head"><h3>Secure Apex Cloud account</h3><button class="apex-login" id="apexBrokerLogin" type="button">Sign in securely</button></div>
+    <p>Sign in through your configured identity provider. Your account can only see machines assigned to that account.</p>
+    <div id="apexBrokerMessage" class="apex-broker-message" role="status" aria-live="polite">Checking secure account service…</div>
+    <div id="apexBrokerAccount" hidden></div>
+    <button class="apex-upgrade" id="apexBrokerUpgrade" type="button" hidden>Upgrade to Paid</button>
+    <div id="apexBrokerMachines" class="apex-machine-list"></div>
+    <div class="apex-session-note">Remote desktop streaming is not enabled yet. The broker can create and revoke owner-scoped sessions, but no shared desktop stream is exposed until the isolated streaming adapter is installed.</div>
+  `;
+  const welcome = root.querySelector(".welcome");
+  welcome ? welcome.insertAdjacentElement("afterend", panel) : root.prepend(panel);
+
+  const $ = (id) => document.getElementById(id);
+  const message = $("apexBrokerMessage");
+  const loginButton = $("apexBrokerLogin");
+  const accountBox = $("apexBrokerAccount");
+  const upgradeButton = $("apexBrokerUpgrade");
+  const machineList = $("apexBrokerMachines");
+  let config = null;
+  let accessToken = "";
+  let busy = false;
+
+  function status(text, kind = "") {
+    message.textContent = text;
+    message.dataset.kind = kind;
+  }
+  function randomText(bytes = 32) {
+    const values = crypto.getRandomValues(new Uint8Array(bytes));
+    return btoa(String.fromCharCode(...values)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  async function challenge(verifier) {
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+    return btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  async function broker(path, options = {}) {
+    const response = await fetch("/broker" + path, {
+      ...options,
+      headers: {
+        ...(options.headers || {}),
+        ...(accessToken ? { Authorization: "Bearer " + accessToken } : {})
+      },
+      cache: "no-store"
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Secure account request failed (" + response.status + ")");
+    return data;
+  }
+  function clearAccount() {
+    accessToken = "";
+    accountBox.hidden = true;
+    accountBox.textContent = "";
+    upgradeButton.hidden = true;
+    machineList.replaceChildren();
+    loginButton.textContent = "Sign in securely";
+    loginButton.disabled = false;
+  }
+  function addMachine(machine) {
+    const row = document.createElement("div");
+    row.className = "apex-machine-row";
+    const info = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = machine.name;
+    const meta = document.createElement("small");
+    meta.textContent = machine.platform + " · " + machine.status;
+    info.append(name, meta);
+    const create = document.createElement("button");
+    create.className = "apex-login";
+    create.type = "button";
+    create.textContent = "Create remote session";
+    create.disabled = machine.status !== "ready";
+    create.addEventListener("click", async () => {
+      if (busy) return;
+      busy = true;
+      create.disabled = true;
+      try {
+        const result = await broker("/v1/sessions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ machineId: machine.id })
+        });
+        status("Secure session " + result.session.id + " created. It expires at " + new Date(result.session.expiresAt).toLocaleTimeString() + ". Streaming is waiting for the isolated desktop adapter.", "");
+        create.textContent = "Session pending";
+        const revoke = document.createElement("button");
+        revoke.className = "apex-logout";
+        revoke.type = "button";
+        revoke.textContent = "Revoke session";
+        revoke.addEventListener("click", async () => {
+          revoke.disabled = true;
+          try {
+            await broker("/v1/sessions/" + encodeURIComponent(result.session.id), { method: "DELETE" });
+            status("Session revoked. Its credential can no longer be used.", "good");
+            revoke.textContent = "Revoked";
+          } catch (error) {
+            status(error.message, "bad");
+            revoke.disabled = false;
+          }
+        });
+        row.append(revoke);
+      } catch (error) {
+        status(error.message, "bad");
+        create.disabled = false;
+      } finally { busy = false; }
+    });
+    row.append(info, create);
+    machineList.append(row);
+  }
+  async function loadAccount() {
+    const result = await broker("/v1/me");
+    const account = result.account || {};
+    accountBox.hidden = false;
+    const planLabel = account.plan === "owner" ? "Owner · unlimited account quota" : (account.plan === "paid" ? "Paid · up to 3 machines" : "Free · 1 machine");
+    accountBox.textContent = "Signed in" + (account.email ? " as " + account.email : "") + " · " + planLabel + ".";
+    upgradeButton.hidden = account.isOwner || account.plan === "paid";
+    loginButton.textContent = "Sign out";
+    loginButton.className = "apex-logout";
+    loginButton.disabled = false;
+    const data = await broker("/v1/machines");
+    machineList.replaceChildren();
+    if (!data.machines.length) {
+      const empty = document.createElement("p");
+      empty.textContent = "No machines are assigned to this account yet. Machines are added by trusted cloud-host provisioning, not from this browser.";
+      machineList.append(empty);
+    } else {
+      data.machines.forEach(addMachine);
+    }
+  }
+  async function finishLogin() {
+    const current = new URL(location.href);
+    const code = current.searchParams.get("code");
+    const returnedState = current.searchParams.get("state");
+    if (!code) return false;
+    const expectedState = sessionStorage.getItem("apex_oidc_state");
+    const verifier = sessionStorage.getItem("apex_oidc_verifier");
+    sessionStorage.removeItem("apex_oidc_state");
+    sessionStorage.removeItem("apex_oidc_verifier");
+    history.replaceState({}, document.title, location.pathname + location.hash);
+    if (!expectedState || returnedState !== expectedState || !verifier) throw new Error("Sign-in state check failed. Please try again.");
+    const redirectUri = config.redirectUri || (location.origin + "/");
+    const form = new URLSearchParams({
+      grant_type: "authorization_code",
+      client_id: config.clientId,
+      code,
+      redirect_uri: redirectUri,
+      code_verifier: verifier
+    });
+    const response = await fetch("/broker/oauth/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: form,
+      cache: "no-store"
+    });
+    const tokenData = await response.json().catch(() => ({}));
+    if (!response.ok || typeof tokenData.access_token !== "string") throw new Error(tokenData.error_description || tokenData.error || "Identity provider sign-in failed.");
+    accessToken = tokenData.access_token;
+    await loadAccount();
+    status("Your account is authenticated. Machine access is scoped to your account.", "good");
+    return true;
+  }
+  async function startLogin() {
+    if (!config || busy) return;
+    const state = randomText();
+    const verifier = randomText(48);
+    const codeChallenge = await challenge(verifier);
+    sessionStorage.setItem("apex_oidc_state", state);
+    sessionStorage.setItem("apex_oidc_verifier", verifier);
+    const redirectUri = config.redirectUri || (location.origin + "/");
+    const authorize = new URL(config.authorizationEndpoint);
+    authorize.search = new URLSearchParams({
+      response_type: "code",
+      client_id: config.clientId,
+      redirect_uri: redirectUri,
+      scope: config.scope,
+      audience: config.audience,
+      state,
+      code_challenge: codeChallenge,
+      code_challenge_method: "S256"
+    }).toString();
+    location.assign(authorize.toString());
+  }
+
+  upgradeButton.addEventListener("click", async () => {
+    if (busy || !accessToken) return;
+    busy = true;
+    upgradeButton.disabled = true;
+    upgradeButton.textContent = "Opening secure checkout…";
+    try {
+      const result = await broker("/v1/billing/checkout", { method: "POST" });
+      if (!result.checkoutUrl || new URL(result.checkoutUrl).hostname !== "checkout.stripe.com") {
+        throw new Error("Payment provider returned an unexpected checkout destination.");
+      }
+      location.assign(result.checkoutUrl);
+    } catch (error) {
+      status(error.message, "bad");
+      upgradeButton.disabled = false;
+      upgradeButton.textContent = "Upgrade to Paid";
+    } finally { busy = false; }
+  });
+
+  loginButton.addEventListener("click", async () => {
+    if (accessToken) { clearAccount(); status("Signed out. Your access token was cleared from page memory."); return; }
+    try { await startLogin(); } catch (error) { status(error.message, "bad"); }
+  });
+
+  (async () => {
+    try {
+      config = await broker("/config");
+      if (!config.issuer || !config.authorizationEndpoint || !config.tokenEndpoint || !config.clientId || !config.audience) throw new Error("Identity provider configuration is incomplete.");
+      if (config.redirectUri && new URL(config.redirectUri).origin !== location.origin) throw new Error("OIDC redirect URI must use this dashboard's origin.");
+      await finishLogin();
+      if (!accessToken) status("Secure account service is ready. Sign in to view your own machines.");
+    } catch (error) {
+      clearAccount();
+      status(error.message || "Secure account service is unavailable.", "bad");
+      loginButton.disabled = true;
+    }
+  })();
+})();

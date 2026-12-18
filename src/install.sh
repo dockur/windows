@@ -1336,7 +1336,7 @@ addFolder() {
     mkdir -p "$dest" || return 1
 
     if [ -n "$folder" ]; then
-      cp -Lr "$folder/." "$dest" || return 1
+      cp -LR "$folder/." "$dest" || return 1
     fi
 
     file=$(find "$dest" -maxdepth 1 -type f -iname install.bat -print -quit) || return 1
@@ -1436,7 +1436,7 @@ addDrivers() {
 
   local dst="$stage/\$OEM\$/\$\$/Drivers"
   mkdir -p "$dst" || return 1
-  cp -Lr "$dest/." "$dst" || return 1
+  cp -LR "$dest/." "$dst" || return 1
 
   # Install display drivers explicitly from Unattend.cmd so it
   # cannot disrupt Windows Setup by loading through the WinPE driver path.
@@ -1446,7 +1446,7 @@ addDrivers() {
   local winpe="$stage/$target"
   rm -rf "$winpe" || return 1
   mkdir -p "$winpe" || return 1
-  cp -Lr "$dest/." "$winpe" || return 1
+  cp -LR "$dest/." "$winpe" || return 1
 
   rm -rf "$drivers" || return 1
 
@@ -1529,7 +1529,7 @@ addDriver() {
   local dest="$path/$target/$driver"
 
   mkdir -p "$dest" || return 1
-  cp -Lr "$path/$driver/$folder/." "$dest" || return 1
+  cp -LR "$path/$driver/$folder/." "$dest" || return 1
 
   return 0
 }

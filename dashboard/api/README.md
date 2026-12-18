@@ -9,7 +9,7 @@ The API is a deliberately small control plane for the existing `windows` contain
 3. Generate a unique secret with `openssl rand -hex 32` and put it in `DASHBOARD_API_TOKEN`.
 4. On Linux, run `stat -c '%g' /var/run/docker.sock` and put the numeric result in `DOCKER_GID`. This lets the unprivileged API process access the Docker socket through its supplementary group.
 5. Start the stack with `docker compose up -d --build`.
-6. The API is bound to `127.0.0.1:8787` on the host. The Windows web viewer (8006) and RDP (3389) ports are also bound to localhost by default.
+6. The API is bound to `127.0.0.1:8787` on the host. The Windows web viewer (8006) and RDP (3389) ports are also bound to localhost by default. The public dashboard does not proxy to this legacy single-machine admin API.
 
 Do not commit `.env`; it is ignored by Git.
 
@@ -68,4 +68,4 @@ This enables the GPU path exposed by `dockurr/windows`; it does not guarantee de
 
 For a Chromebook-friendly remote desktop, use the browser-based Windows viewer through the optional Cloudflare Tunnel overlay. Follow [../CHROMEBOOK-ACCESS.md](../CHROMEBOOK-ACCESS.md) to create a tunnel, configure a Cloudflare Access allow policy, and start the stack with `compose.cloudflare.yml`.
 
-Only publish the Windows web viewer (container port 8006) behind Cloudflare Access. Keep the management API (8787) and RDP (3389) private. The tunnel does not provision the Linux server or VM hardware.
+Only publish the dashboard (container port 8080) behind Cloudflare Access. Keep the Windows viewer private until the multi-user session broker has an isolated streaming adapter. Keep the management API (8787) and RDP (3389) private. The tunnel does not provision the Linux server or VM hardware.

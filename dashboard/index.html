@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/apex-icon.svg" type="image/svg+xml">
   <title>Apex Cloud — Control Center</title>
   <style>
     :root{color-scheme:light;--bg:#f5f7fb;--surface:#fff;--ink:#172033;--muted:#778198;--line:#e8ecf3;--blue:#2864e8;--blue-soft:#edf3ff;--green:#16845b;--shadow:0 12px 36px rgba(29,45,78,.07)}
@@ -22,6 +26,10 @@
     .notice{margin-top:13px;border:1px solid #f1e4c7;background:#fffaf0;color:#80632d;border-radius:11px;padding:11px 13px;font-size:11px}.settings{display:grid;gap:17px}.setting label{display:flex;justify-content:space-between;gap:10px;font-weight:650;font-size:12px;margin-bottom:8px}.setting output{color:var(--blue);font-weight:750}input[type=range]{width:100%;accent-color:var(--blue)}select{width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
     .footer{margin-top:20px;color:#9aa3b3;font-size:11px;text-align:center}
     @media(max-width:1000px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}
+    /* Tablet and touch-first refinements */
+    @media (min-width:651px) and (max-width:1100px){aside{padding:22px 13px}.app{grid-template-columns:205px minmax(0,1fr)}main{padding:28px 24px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}.nav a{padding:11px 10px}}
+    @media (pointer:coarse){button,.nav a,select{min-height:44px}.actions .btn{padding:12px 16px}.nav a{padding-top:11px;padding-bottom:11px}}
+    @supports (padding: max(0px)){main{padding-left:max(15px,env(safe-area-inset-left));padding-right:max(15px,env(safe-area-inset-right));padding-bottom:max(38px,env(safe-area-inset-bottom))}}
     @media(max-width:650px){.app{grid-template-columns:1fr}aside{padding:14px 16px;border-right:0;border-bottom:1px solid var(--line);gap:14px}.nav-label,.aside-foot{display:none}.nav{display:flex;overflow:auto}.nav a{white-space:nowrap;padding:8px 10px}.brand{padding:0 4px}.top{margin-bottom:20px}main{padding:23px 15px 38px}.welcome{padding:22px;align-items:flex-start;flex-direction:column}.welcome-tag{font-size:10px}.grid{gap:10px}.card{padding:14px}.metric-value{font-size:22px}.machine{align-items:flex-start;flex-wrap:wrap}.status{margin-left:63px}}
   </style>
 </head>
@@ -41,17 +49,17 @@
     <header class="top"><div><div class="eyebrow">WORKSPACE / OVERVIEW</div><h1>Your computers</h1></div><div class="avatar" aria-label="Guest profile">G</div></header>
     <section class="welcome"><div><h2>Your Windows workspace, simplified.</h2><p>Manage your virtual machines from one clean control center.</p></div><div class="welcome-tag">✦ &nbsp; LOCAL + CLOUD READY</div></section>
     <section class="grid" aria-label="Resource overview">
-      <article class="card"><div class="metric-head">Machines <span class="metric-icon">▣</span></div><div class="metric-value">1</div><div class="metric-note">Example machine profile</div></article>
+      <article class="card"><div class="metric-head">Account machines <span class="metric-icon">▣</span></div><div class="metric-value">—</div><div class="metric-note">Sign in to load your machines</div></article>
       <article class="card"><div class="metric-head">CPU allocation <span class="metric-icon">⌁</span></div><div class="metric-value" id="cpuMetric">8 cores</div><div class="metric-note">Requested configuration</div></article>
       <article class="card"><div class="metric-head">Memory <span class="metric-icon">▤</span></div><div class="metric-value" id="ramMetric">32 GB</div><div class="metric-note">Requested configuration</div></article>
       <article class="card"><div class="metric-head">Storage <span class="metric-icon">▱</span></div><div class="metric-value" id="diskMetric">128 GB</div><div class="metric-note">Virtual disk target</div></article>
     </section>
     <div class="columns">
       <section class="card" id="machines">
-        <div class="section-head"><h3>My machines</h3><span class="sub">1 profile · 8 vCPU / 32 GB RAM</span></div>
-        <div class="machine"><div class="machine-icon">▣</div><div class="machine-info"><strong>Windows 11</strong><small>Default virtual machine · Persistent storage</small></div><span class="status"><i class="dot"></i> Not connected</span></div>
+        <div class="section-head"><h3>Legacy local VM preview</h3><span class="sub">Not assigned to an account</span></div>
+        <div class="machine"><div class="machine-icon">▣</div><div class="machine-info"><strong>Local Windows 11 test VM</strong><small>Single-host example · Not a multi-user session</small></div><span class="status"><i class="dot"></i> Not connected</span></div>
         <div class="actions"><button class="btn btn-primary" type="button" disabled title="Machine controls will be enabled after the secure backend is added">Start machine · Coming soon</button><button class="btn btn-secondary" type="button" disabled>Connect</button></div>
-        <div class="notice"><strong>Safe preview:</strong> These machine controls are intentionally inactive until the host is deployed and connected. The resource sliders are a local preview; changing them does not resize a running VM.</div>
+        <div class="notice"><strong>Safe preview:</strong> These legacy controls are inactive and are not connected to your account machines. The public dashboard does not expose the Docker-backed admin API. Resource sliders are preview-only.</div>
       </section>
       <section class="card" id="settings">
         <div class="section-head"><h3>Machine configuration</h3><span class="sub">Preview</span></div>
@@ -67,22 +75,10 @@
     <div class="footer" id="help">Apex Cloud · Control Center · Secure connection required</div>
   </main>
 </div>
-<script>
-  const $ = (id) => document.getElementById(id);
-  const controls = [
-    {id:"cpu", value:"cpuValue", metric:"cpuMetric", format:v=>v+" cores"},
-    {id:"ram", value:"ramValue", metric:"ramMetric", format:v=>v+" GB"},
-    {id:"disk", value:"diskValue", metric:"diskMetric", format:v=>v+" GB"}
-  ];
-  controls.forEach(item => $(item.id).addEventListener("input", () => {
-    const value = item.format($(item.id).value);
-    $(item.value).textContent = value;
-    $(item.metric).textContent = value;
-  }));
-  $("savePreview").addEventListener("click", () => {
-    $("saveMessage").textContent = "Preview updated in this page only. Apply resource values in .env, then recreate the VM container.";
-  });
-</script>
-  <script src="./connection.js" defer></script>
+<script src="./app.js" defer></script>
+  <script src="./remote-input.js" defer></script>
+  <script src="./remote-session.js" defer></script>
+  <script src="./broker-client.js" defer></script>
+  
 </body>
 </html>
