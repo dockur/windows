@@ -52,9 +52,9 @@ services:
 
   guac-init:
     image: guacamole/guacamole:1.6.0
-    entrypoint: ["sh", "-c", "exit 0"]
+    entrypoint: ["/bin/sh", "-c", "/opt/guacamole/bin/initdb.sh --postgresql > /initdb/001-initdb.sql"]
     volumes:
-      - guac-initdb:/opt/guacamole/extensions/guacamole-auth-jdbc/postgresql/schema:ro
+      - guac-initdb:/initdb
 
   guac-db:
     image: postgres:16-alpine
