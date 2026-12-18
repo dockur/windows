@@ -7,6 +7,7 @@ COPY dashboard/app.js ./app.js
 COPY dashboard/broker-client.js ./broker-client.js
 COPY dashboard/remote-input.js ./remote-input.js
 COPY dashboard/remote-session.js ./remote-session.js
+COPY dashboard/remote-guacamole.js ./remote-guacamole.js
 COPY dashboard/manifest.webmanifest ./manifest.webmanifest
 COPY dashboard/apex-icon.svg ./apex-icon.svg
 COPY dashboard/service-worker.js ./service-worker.js

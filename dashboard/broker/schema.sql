@@ -21,9 +21,23 @@ CREATE TABLE IF NOT EXISTS apex_machines (
     CHECK (status IN ('provisioning', 'ready', 'stopped', 'error', 'disabled')),
   created_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz,
+  container_name varchar(128) UNIQUE,
+  credential_ciphertext text,
+  provider_ref varchar(255),
   UNIQUE (id, owner_subject)
 );
 CREATE INDEX IF NOT EXISTS apex_machines_owner_idx ON apex_machines(owner_subject) WHERE deleted_at IS NULL;
+
+CREATE TABLE IF NOT EXISTS apex_provisioning_jobs (
+  id bigserial PRIMARY KEY,
+  machine_id uuid NOT NULL UNIQUE REFERENCES apex_machines(id) ON DELETE CASCADE,
+  status varchar(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','running','complete','failed')),
+  attempts integer NOT NULL DEFAULT 0,
+  last_error text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS apex_provisioning_jobs_queue_idx ON apex_provisioning_jobs(status,created_at) WHERE status='pending';
 
 CREATE TABLE IF NOT EXISTS apex_sessions (
   id uuid PRIMARY KEY,
@@ -35,6 +49,9 @@ CREATE TABLE IF NOT EXISTS apex_sessions (
   created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL,
   revoked_at timestamptz,
+  guac_auth_ciphertext text,
+  guac_data_source varchar(128),
+  guac_connection_id varchar(128),
   FOREIGN KEY (machine_id, owner_subject) REFERENCES apex_machines(id, owner_subject) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS apex_sessions_owner_idx ON apex_sessions(owner_subject, created_at DESC);

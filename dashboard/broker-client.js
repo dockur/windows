@@ -30,8 +30,9 @@
     <div id="apexBrokerMessage" class="apex-broker-message" role="status" aria-live="polite">Checking secure account service…</div>
     <div id="apexBrokerAccount" hidden></div>
     <button class="apex-upgrade" id="apexBrokerUpgrade" type="button" hidden>Upgrade to Paid</button>
+    <button class="apex-login" id="apexBrokerCreate" type="button" hidden>Create Windows PC</button>
     <div id="apexBrokerMachines" class="apex-machine-list"></div>
-    <div class="apex-session-note">Remote desktop streaming is not enabled yet. The broker can create and revoke owner-scoped sessions, but no shared desktop stream is exposed until the isolated streaming adapter is installed.</div>
+    <div class="apex-session-note">Each account gets its own Windows VM and private RDP route. Browser streaming uses the private Guacamole gateway when the cloud-host profile and secrets are configured.</div>
   `;
   const welcome = root.querySelector(".welcome");
   welcome ? welcome.insertAdjacentElement("afterend", panel) : root.prepend(panel);
@@ -41,10 +42,12 @@
   const loginButton = $("apexBrokerLogin");
   const accountBox = $("apexBrokerAccount");
   const upgradeButton = $("apexBrokerUpgrade");
+  const createButton = $("apexBrokerCreate");
   const machineList = $("apexBrokerMachines");
   let config = null;
   let accessToken = "";
   let busy = false;
+  const activeStreams = new Map();
 
   function status(text, kind = "") {
     message.textContent = text;
@@ -76,6 +79,7 @@
     accountBox.hidden = true;
     accountBox.textContent = "";
     upgradeButton.hidden = true;
+    createButton.hidden = true;
     machineList.replaceChildren();
     loginButton.textContent = "Sign in securely";
     loginButton.disabled = false;
@@ -98,24 +102,41 @@
       if (busy) return;
       busy = true;
       create.disabled = true;
+      let sessionId = null;
+      let viewer = null;
       try {
         const result = await broker("/v1/sessions", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ machineId: machine.id })
         });
-        status("Secure session " + result.session.id + " created. It expires at " + new Date(result.session.expiresAt).toLocaleTimeString() + ". Streaming is waiting for the isolated desktop adapter.", "");
-        create.textContent = "Session pending";
+        sessionId = result.session.id;
+        const streamResult = await broker("/v1/sessions/" + encodeURIComponent(sessionId) + "/stream", {
+          method: "POST",
+          headers: { "X-Apex-Session-Credential": result.streamCredential }
+        });
+        if (!window.ApexGuacClient) throw new Error("The browser streaming client did not load.");
+        viewer = document.createElement("div");
+        viewer.className = "apex-remote-viewer";
+        row.insertAdjacentElement("afterend", viewer);
+        const remote = window.ApexGuacClient.mount(viewer, streamResult.stream);
+        activeStreams.set(sessionId, remote);
+        status("Your private Windows desktop stream is starting. The session expires at " + new Date(result.session.expiresAt).toLocaleTimeString() + ".", "good");
+        create.textContent = "Connected";
         const revoke = document.createElement("button");
         revoke.className = "apex-logout";
         revoke.type = "button";
-        revoke.textContent = "Revoke session";
+        revoke.textContent = "Disconnect";
         revoke.addEventListener("click", async () => {
           revoke.disabled = true;
           try {
-            await broker("/v1/sessions/" + encodeURIComponent(result.session.id), { method: "DELETE" });
-            status("Session revoked. Its credential can no longer be used.", "good");
-            revoke.textContent = "Revoked";
+            await broker("/v1/sessions/" + encodeURIComponent(sessionId), { method: "DELETE" });
+            activeStreams.get(sessionId)?.disconnect();
+            activeStreams.delete(sessionId);
+            status("Remote desktop disconnected and session revoked.", "good");
+            revoke.textContent = "Disconnected";
+            create.textContent = "Connect again";
+            create.disabled = false;
           } catch (error) {
             status(error.message, "bad");
             revoke.disabled = false;
@@ -123,8 +144,11 @@
         });
         row.append(revoke);
       } catch (error) {
+        if (sessionId) await broker("/v1/sessions/" + encodeURIComponent(sessionId), { method: "DELETE" }).catch(() => {});
+        viewer?.remove();
         status(error.message, "bad");
         create.disabled = false;
+        create.textContent = "Connect";
       } finally { busy = false; }
     });
     row.append(info, create);
@@ -137,6 +161,7 @@
     const planLabel = account.plan === "owner" ? "Owner · unlimited account quota" : (account.plan === "paid" ? "Paid · up to 3 machines" : "Free · 1 machine");
     accountBox.textContent = "Signed in" + (account.email ? " as " + account.email : "") + " · " + planLabel + ".";
     upgradeButton.hidden = account.isOwner || account.plan === "paid";
+    createButton.hidden = false;
     loginButton.textContent = "Sign out";
     loginButton.className = "apex-logout";
     loginButton.disabled = false;
@@ -144,12 +169,53 @@
     machineList.replaceChildren();
     if (!data.machines.length) {
       const empty = document.createElement("p");
-      empty.textContent = "No machines are assigned to this account yet. Machines are added by trusted cloud-host provisioning, not from this browser.";
+      empty.textContent = "No Windows PCs yet. Create one to queue a dedicated VM for this account.";
       machineList.append(empty);
     } else {
       data.machines.forEach(addMachine);
     }
+    const maximum = account.limits && account.limits.machines;
+    const activeMachines = data.machines.filter((machine) => !["disabled", "error"].includes(machine.status)).length;
+    createButton.disabled = maximum !== null && maximum !== undefined && activeMachines >= maximum;
+    createButton.textContent = createButton.disabled ? "Machine limit reached" : "Create Windows PC";
   }
+  async function waitForMachine(machineId) {
+    for (let attempt = 0; attempt < 120; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10000));
+      if (!accessToken) return;
+      try {
+        const data = await broker("/v1/machines");
+        const machine = data.machines.find((item) => item.id === machineId);
+        if (!machine) return;
+        if (machine.status !== "provisioning") {
+          await loadAccount();
+          status(machine.status === "ready" ? "Your Windows PC is ready. Select Connect to open it." : "Windows PC setup failed on the cloud host. You can try creating another one.", machine.status === "ready" ? "good" : "bad");
+          return;
+        }
+      } catch { return; }
+    }
+    status("Windows is still installing. Refresh the dashboard later to check its status.", "");
+  }
+  createButton.addEventListener("click", async () => {
+    if (busy || !accessToken) return;
+    busy = true;
+    createButton.disabled = true;
+    createButton.textContent = "Queueing Windows PC…";
+    try {
+      const result = await broker("/v1/machines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "My Windows PC" })
+      });
+      status("Windows PC queued. Its dedicated VM will appear as ready after the cloud host finishes installation.", "good");
+      await loadAccount();
+      void waitForMachine(result.machine.id);
+    } catch (error) {
+      status(error.message, "bad");
+      createButton.disabled = false;
+      createButton.textContent = "Create Windows PC";
+    } finally { busy = false; }
+  });
   async function finishLogin() {
     const current = new URL(location.href);
     const code = current.searchParams.get("code");
