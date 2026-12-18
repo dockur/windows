@@ -1,0 +1,15 @@
+{
+  "name": "apex-cloud-session-broker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check workspaces-provider.js && node --check aws-workspaces-worker.js && node --test workspaces-provider.test.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-workspaces": "3.1158.0",
+    "jose": "6.1.0",
+    "pg": "8.16.3"
+  }
+}

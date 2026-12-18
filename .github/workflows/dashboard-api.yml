@@ -1,0 +1,49 @@
+name: Dashboard API checks
+
+on:
+  push:
+    branches:
+      - master
+      - codex/cloud-pc-foundation
+    paths:
+      - "dashboard/api/**"
+      - "compose.yml"
+      - "compose.gpu.yml"
+      - "compose.cloudflare.yml"
+      - "dashboard/CHROMEBOOK-ACCESS.md"
+      - ".github/workflows/dashboard-api.yml"
+  pull_request:
+    paths:
+      - "dashboard/api/**"
+      - "compose.yml"
+      - "compose.gpu.yml"
+      - "compose.cloudflare.yml"
+      - "dashboard/CHROMEBOOK-ACCESS.md"
+      - "check-host.sh"
+      - ".github/workflows/dashboard-api.yml"
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - name: Check API JavaScript syntax
+        run: node --check dashboard/api/server.js
+      - name: Check host script syntax
+        run: bash -n check-host.sh
+      - name: Validate Docker Compose configuration
+        env:
+          DASHBOARD_API_TOKEN: 0123456789abcdef0123456789abcdef
+          DOCKER_GID: 999
+          BROKER_DB_PASSWORD: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: docker compose -f compose.yml -f compose.gpu.yml config --quiet
+      - name: Validate Chromebook tunnel overlay
+        env:
+          DASHBOARD_API_TOKEN: 0123456789abcdef0123456789abcdef
+          DOCKER_GID: 999
+          CLOUDFLARE_TUNNEL_TOKEN: test-placeholder-token
+          BROKER_DB_PASSWORD: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+        run: docker compose -f compose.yml -f compose.cloudflare.yml config --quiet

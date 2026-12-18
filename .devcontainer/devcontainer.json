@@ -1,19 +1,36 @@
 {
-  "name": "Windows 11 Pro",
+  "name": "Apex Cloud",
   "service": "windows",
+  "runServices": [
+    "windows",
+    "dashboard-api",
+    "dashboard",
+    "guacamole"
+  ],
   "containerEnv": {
     "VERSION": "11"
   },
-  "forwardPorts": [8006],
+  "forwardPorts": [
+    8006,
+    8080,
+    8081
+  ],
   "portsAttributes": {
     "8006": {
-      "label": "Web",
+      "label": "Windows VM",
+      "onAutoForward": "notify"
+    },
+    "8080": {
+      "label": "Apex Cloud Dashboard",
+      "onAutoForward": "openBrowser"
+    },
+    "8081": {
+      "label": "Apex Cloud Remote Desktop",
       "onAutoForward": "notify"
     }
   },
   "otherPortsAttributes": {
     "onAutoForward": "ignore"
   },
-  "dockerComposeFile": "codespaces.yml",
-  "initializeCommand": "docker system prune --all --force"
+  "dockerComposeFile": "codespaces.yml"
 }

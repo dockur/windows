@@ -4,16 +4,126 @@ services:
     container_name: windows
     environment:
       VERSION: "11"
+      CPU_CORES: ${WINDOWS_CPU_CORES:-8}
+      RAM_SIZE: ${WINDOWS_RAM_SIZE:-32G}
+      DISK_SIZE: ${WINDOWS_DISK_SIZE:-128G}
+      GPU: ${WINDOWS_GPU:-N}
+      VRAM_SIZE: ${WINDOWS_VRAM_SIZE:-4G}
     devices:
       - /dev/kvm
       - /dev/net/tun
     cap_add:
       - NET_ADMIN
     ports:
-      - 8006:8006
-      - 3389:3389/tcp
-      - 3389:3389/udp
+      - "127.0.0.1:8006:8006"
+      - "127.0.0.1:3389:3389/tcp"
+      - "127.0.0.1:3389:3389/udp"
     volumes:
       - ./windows:/storage
     restart: always
     stop_grace_period: 2m
+
+  dashboard-api:
+    build:
+      context: .
+      dockerfile: dashboard/api/Dockerfile
+    container_name: windows-dashboard-api
+    environment:
+      PORT: "8787"
+      HOST: "0.0.0.0"
+      DOCKER_SOCKET: /var/run/docker.sock
+      WINDOWS_CONTAINER_NAME: windows
+      DASHBOARD_API_TOKEN: ${DASHBOARD_API_TOKEN:?Set DASHBOARD_API_TOKEN in .env}
+    group_add:
+      - "${DOCKER_GID:?Set DOCKER_GID to the Docker socket group ID in .env}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - "127.0.0.1:8787:8787"
+    depends_on:
+      - windows
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8787/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  broker-db:
+    image: postgres:16-alpine
+    container_name: apex-cloud-broker-db
+    environment:
+      POSTGRES_DB: apex
+      POSTGRES_USER: apex
+      POSTGRES_PASSWORD: ${BROKER_DB_PASSWORD:?Set BROKER_DB_PASSWORD in .env}
+    volumes:
+      - ./dashboard/broker/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro
+      - ./dashboard/broker/provision-machine.sql:/opt/apex/provision-machine.sql:ro
+      - apex-broker-db:/var/lib/postgresql/data
+    networks:
+      - default
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apex -d apex"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  session-broker:
+    build:
+      context: .
+      dockerfile: dashboard/broker/Dockerfile
+    container_name: apex-cloud-session-broker
+    environment:
+      PORT: "8788"
+      HOST: "0.0.0.0"
+      DATABASE_URL: postgres://apex:${BROKER_DB_PASSWORD:?Set BROKER_DB_PASSWORD in .env}@broker-db:5432/apex
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-}
+      OIDC_JWKS_URL: ${OIDC_JWKS_URL:-}
+      OIDC_AUTHORIZATION_ENDPOINT: ${OIDC_AUTHORIZATION_ENDPOINT:-}
+      OIDC_TOKEN_ENDPOINT: ${OIDC_TOKEN_ENDPOINT:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_REDIRECT_URI: ${OIDC_REDIRECT_URI:-}
+      OIDC_SCOPE: ${OIDC_SCOPE:-openid profile email}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-300}
+      OWNER_OIDC_SUB: ${OWNER_OIDC_SUB:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
+      BILLING_SUCCESS_URL: ${BILLING_SUCCESS_URL:-}
+      BILLING_CANCEL_URL: ${BILLING_CANCEL_URL:-}
+    depends_on:
+      broker-db:
+        condition: service_healthy
+    expose:
+      - "8788"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
+    container_name: apex-cloud-dashboard
+    environment:
+      PORT: "8080"
+      STATIC_ROOT: /app
+      BROKER_HOST: session-broker
+      BROKER_PORT: "8788"
+    depends_on:
+      - session-broker
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+
+volumes:
+  apex-broker-db:

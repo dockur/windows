@@ -1,0 +1,77 @@
+# Optional per-account Windows VM provisioning profile.
+# Requires a Linux cloud host with KVM, Docker Engine, and sufficient resources.
+services:
+  session-broker:
+    environment:
+      MACHINE_CREDENTIAL_KEY: ${MACHINE_CREDENTIAL_KEY:?Set MACHINE_CREDENTIAL_KEY in .env}
+      GUACAMOLE_JSON_SECRET: ${GUACAMOLE_JSON_SECRET:?Set GUACAMOLE_JSON_SECRET to a 32-character hex key}
+      GUACAMOLE_INTERNAL_URL: http://guacamole:8080/guac
+
+  dashboard:
+    environment:
+      GUACAMOLE_HOST: guacamole
+      GUACAMOLE_PORT: "8080"
+    depends_on:
+      guacamole:
+        condition: service_started
+
+  guacd:
+    image: guacamole/guacd:1.6.0
+    container_name: apex-guacd
+    expose:
+      - "4822"
+    networks:
+      - apex-guac-control
+    restart: unless-stopped
+
+  guacamole:
+    image: guacamole/guacamole:1.6.0
+    container_name: apex-guacamole
+    environment:
+      GUACD_HOSTNAME: guacd
+      GUACD_PORT: "4822"
+      WEBAPP_CONTEXT: guac
+      JSON_ENABLED: "true"
+      JSON_SECRET_KEY: ${GUACAMOLE_JSON_SECRET:?Set GUACAMOLE_JSON_SECRET to a 32-character hex key}
+    expose:
+      - "8080"
+    depends_on:
+      - guacd
+    networks:
+      - default
+      - apex-guac-control
+    restart: unless-stopped
+
+  provisioning-worker:
+    build:
+      context: .
+      dockerfile: dashboard/provisioner/Dockerfile
+    container_name: apex-cloud-provisioner
+    environment:
+      DATABASE_URL: postgres://apex:${BROKER_DB_PASSWORD:?Set BROKER_DB_PASSWORD in .env}@broker-db:5432/apex
+      DOCKER_SOCKET: /var/run/docker.sock
+      WINDOWS_IMAGE: ${APEX_WINDOWS_IMAGE:-dockurr/windows:latest}
+      WINDOWS_CPU_CORES: ${APEX_WINDOWS_CPU_CORES:-2}
+      WINDOWS_RAM_GB: ${APEX_WINDOWS_RAM_GB:-8}
+      WINDOWS_DISK_GB: ${APEX_WINDOWS_DISK_GB:-64}
+      MACHINE_CREDENTIAL_KEY: ${MACHINE_CREDENTIAL_KEY:?Set MACHINE_CREDENTIAL_KEY to a base64 32-byte key}
+      PROVISIONER_POLL_MS: "5000"
+    group_add:
+      - "${DOCKER_GID:?Set DOCKER_GID to the Docker socket group ID in .env}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    depends_on:
+      session-broker:
+        condition: service_healthy
+      guacd:
+        condition: service_started
+    networks:
+      - default
+    restart: unless-stopped
+
+networks:
+  apex-guac-control:
+    name: apex-guac-control
+    driver: bridge
+    internal: true
+    attachable: true

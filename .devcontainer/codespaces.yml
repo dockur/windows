@@ -20,3 +20,86 @@ services:
       - ./windows:/storage
     restart: on-failure
     stop_grace_period: 2m
+
+  dashboard-api:
+    build:
+      context: ..
+      dockerfile: dashboard/api/Dockerfile
+    container_name: apex-cloud-api
+    user: "0:0"
+    environment:
+      PORT: "8787"
+      HOST: "0.0.0.0"
+      DOCKER_SOCKET: /var/run/docker.sock
+      WINDOWS_CONTAINER_NAME: windows
+      DASHBOARD_API_TOKEN: ${DASHBOARD_API_TOKEN:?Add DASHBOARD_API_TOKEN as a Codespaces secret}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    depends_on:
+      - windows
+    restart: unless-stopped
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: dashboard/Dockerfile
+    container_name: apex-cloud-dashboard
+    ports:
+      - 8080:8080
+    depends_on:
+      - dashboard-api
+    restart: unless-stopped
+
+  guac-init:
+    image: guacamole/guacamole:1.6.0
+    entrypoint: ["/bin/sh", "-c", "/opt/guacamole/bin/initdb.sh --postgresql > /initdb/001-initdb.sql"]
+    volumes:
+      - guac-initdb:/initdb
+
+  guac-db:
+    image: postgres:16-alpine
+    container_name: apex-cloud-guac-db
+    environment:
+      POSTGRES_DB: guacamole_db
+      POSTGRES_USER: guacamole_user
+      POSTGRES_PASSWORD: ${GUAC_DB_PASSWORD:?Add GUAC_DB_PASSWORD as a Codespaces secret}
+    volumes:
+      - guac-initdb:/docker-entrypoint-initdb.d:ro
+      - guac-db-data:/var/lib/postgresql/data
+    depends_on:
+      guac-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guacamole_user -d guacamole_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  guacd:
+    image: guacamole/guacd:1.6.0
+    container_name: apex-cloud-guacd
+    restart: unless-stopped
+
+  guacamole:
+    image: guacamole/guacamole:1.6.0
+    container_name: apex-cloud-guacamole
+    environment:
+      GUACD_HOSTNAME: guacd
+      POSTGRESQL_ENABLED: "true"
+      POSTGRESQL_HOSTNAME: guac-db
+      POSTGRESQL_DATABASE: guacamole_db
+      POSTGRESQL_USERNAME: guacamole_user
+      POSTGRESQL_PASSWORD: ${GUAC_DB_PASSWORD:?Add GUAC_DB_PASSWORD as a Codespaces secret}
+    ports:
+      - 8081:8080
+    depends_on:
+      guac-db:
+        condition: service_healthy
+      guacd:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  guac-initdb:
+  guac-db-data:
